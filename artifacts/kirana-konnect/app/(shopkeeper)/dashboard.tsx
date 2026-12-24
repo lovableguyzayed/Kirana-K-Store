@@ -13,20 +13,25 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import CatalogStatus from "@/components/CatalogStatus";
 import OrdersStaleBanner from "@/components/OrdersStaleBanner";
+import ShopControls from "@/components/ShopControls";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { formatRupees, paymentLabel, shortOrderId } from "@/utils/orderUtils";
+import { isShopCurrentlyOpen } from "@/utils/shopUtils";
 
 export default function ShopkeeperDashboard() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { orders, setCurrentUser, currentUser, refreshOrders } = useApp();
+  const { orders, setCurrentUser, currentUser, refreshOrders, shops } = useApp();
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 84 : 0);
 
   const shopId = currentUser?.shopId ?? "s1";
   const shopDisplayName = currentUser?.shopName ?? "My Store";
+  const myShop = shops.find((s) => s.id === shopId);
+  const shopOpen = !!myShop && isShopCurrentlyOpen(myShop);
   const ownerDisplayName = currentUser?.ownerName ?? "";
 
   const myOrders = useMemo(
@@ -91,10 +96,12 @@ export default function ShopkeeperDashboard() {
           </View>
           <View style={styles.bannerInfo}>
             <View style={styles.shopBadgeRow}>
-              <View style={styles.onlineBadge}>
-                <View style={styles.onlineDot} />
-                <Text style={styles.onlineText}>Open · Accepting orders</Text>
-              </View>
+              {myShop ? (
+                <View style={styles.onlineBadge}>
+                  <View style={[styles.onlineDot, !shopOpen && { backgroundColor: "#FF8A80" }]} />
+                  <Text style={styles.onlineText}>{shopOpen ? "Open" : "Closed"}</Text>
+                </View>
+              ) : null}
             </View>
             <Text style={styles.shopName}>{shopDisplayName}</Text>
             {ownerDisplayName ? (
@@ -133,16 +140,7 @@ export default function ShopkeeperDashboard() {
           ))}
         </View>
 
-        <View style={[styles.mapCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.mapPlaceholder}>
-            <Feather name="map" size={32} color={colors.primary} />
-            <Text style={[styles.mapText, { color: colors.mutedForeground }]}>Your shop on the map</Text>
-            <View style={[styles.onlineTag, { backgroundColor: colors.success + "20" }]}>
-              <View style={[styles.tagDot, { backgroundColor: colors.success }]} />
-              <Text style={[styles.onlineTagText, { color: colors.success }]}>Online · Accepting Orders</Text>
-            </View>
-          </View>
-        </View>
+        {myShop ? <ShopControls shop={myShop} /> : <CatalogStatus />}
 
         <View style={[styles.recentOrders, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.recentHeader}>
@@ -230,7 +228,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   onlineDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#69F0AE" },
-  onlineText: { color: "#fff", fontSize: 10, fontWeight: "600", fontFamily: "Inter_600SemiBold" },
+  onlineText: { color: "#fff", fontSize: 12, fontWeight: "600", fontFamily: "Inter_600SemiBold" },
   shopName: { color: "#fff", fontSize: 18, fontWeight: "800", fontFamily: "Inter_700Bold" },
   ownerText: { color: "rgba(255,255,255,0.7)", fontSize: 12, fontFamily: "Inter_400Regular" },
   logoutBtn: {
@@ -260,25 +258,6 @@ const styles = StyleSheet.create({
   },
   statValue: { fontSize: 18, fontWeight: "800", fontFamily: "Inter_700Bold", textAlign: "center" },
   statLabel: { fontSize: 10, fontFamily: "Inter_400Regular", textAlign: "center" },
-  mapCard: { borderRadius: 16, borderWidth: 1, overflow: "hidden" },
-  mapPlaceholder: {
-    height: 140,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: "#E8F5E9",
-  },
-  mapText: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  onlineTag: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 20,
-  },
-  tagDot: { width: 6, height: 6, borderRadius: 3 },
-  onlineTagText: { fontSize: 12, fontWeight: "600", fontFamily: "Inter_600SemiBold" },
   recentOrders: { borderRadius: 16, borderWidth: 1, padding: 16 },
   recentHeader: {
     flexDirection: "row",

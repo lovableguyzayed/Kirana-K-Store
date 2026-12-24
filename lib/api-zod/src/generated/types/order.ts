@@ -21,6 +21,7 @@ export interface Order {
   status: OrderStatus;
   mode: OrderMode;
   address?: string | null;
+  distanceKm?: number | null;
   paymentMethod: OrderPaymentMethod;
   placedAt: Date;
 }

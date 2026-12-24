@@ -29,6 +29,7 @@ import type {
   RegisterShopRequest,
   Shop,
   UpdateOrderStatusRequest,
+  UpdateShopRequest,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -577,6 +578,94 @@ export function useGetShop<
 
   return { ...query, queryKey: queryOptions.queryKey };
 }
+
+/**
+ * Opens or closes the shop, or changes its delivery area; owner only
+ * @summary Update a shop
+ */
+export const getUpdateShopUrl = (shopId: string) => {
+  return `/api/shops/${shopId}`;
+};
+
+export const updateShop = async (
+  shopId: string,
+  updateShopRequest: UpdateShopRequest,
+  options?: RequestInit,
+): Promise<Shop> => {
+  return customFetch<Shop>(getUpdateShopUrl(shopId), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(updateShopRequest),
+  });
+};
+
+export const getUpdateShopMutationOptions = <
+  TError = ErrorType<ApiErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateShop>>,
+    TError,
+    { shopId: string; data: BodyType<UpdateShopRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateShop>>,
+  TError,
+  { shopId: string; data: BodyType<UpdateShopRequest> },
+  TContext
+> => {
+  const mutationKey = ["updateShop"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateShop>>,
+    { shopId: string; data: BodyType<UpdateShopRequest> }
+  > = (props) => {
+    const { shopId, data } = props ?? {};
+
+    return updateShop(shopId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateShopMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateShop>>
+>;
+export type UpdateShopMutationBody = BodyType<UpdateShopRequest>;
+export type UpdateShopMutationError = ErrorType<ApiErrorResponse>;
+
+/**
+ * @summary Update a shop
+ */
+export const useUpdateShop = <
+  TError = ErrorType<ApiErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateShop>>,
+    TError,
+    { shopId: string; data: BodyType<UpdateShopRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateShop>>,
+  TError,
+  { shopId: string; data: BodyType<UpdateShopRequest> },
+  TContext
+> => {
+  return useMutation(getUpdateShopMutationOptions(options));
+};
 
 /**
  * Returns all active products of a shop

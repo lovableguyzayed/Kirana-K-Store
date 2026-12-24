@@ -153,6 +153,7 @@ export interface Order {
   status: OrderStatus;
   mode: OrderMode;
   address?: string | null;
+  distanceKm?: number | null;
   paymentMethod: OrderPaymentMethod;
   placedAt: string;
 }
@@ -168,6 +169,22 @@ export const PlaceOrderRequestMode = {
   pickup: "pickup",
   delivery: "delivery",
 } as const;
+
+/**
+ * Where the address is, when the customer shared it
+ */
+export type PlaceOrderRequestDeliveryLocation = {
+  /**
+   * @minimum -90
+   * @maximum 90
+   */
+  lat: number;
+  /**
+   * @minimum -180
+   * @maximum 180
+   */
+  lng: number;
+};
 
 export type PlaceOrderRequestPaymentMethod =
   (typeof PlaceOrderRequestPaymentMethod)[keyof typeof PlaceOrderRequestPaymentMethod];
@@ -189,6 +206,8 @@ export interface PlaceOrderRequest {
   customerPhone: string;
   mode: PlaceOrderRequestMode;
   address?: string;
+  /** Where the address is, when the customer shared it */
+  deliveryLocation?: PlaceOrderRequestDeliveryLocation;
   paymentMethod: PlaceOrderRequestPaymentMethod;
   /** @minItems 1 */
   items: PlaceOrderRequestItemsItem[];
@@ -204,9 +223,19 @@ export interface Shop {
   openTime: string;
   closeTime: string;
   isOpen: boolean;
+  deliveryRadiusKm: number;
   categories: string[];
   image?: string | null;
   ownerName?: string | null;
+}
+
+export interface UpdateShopRequest {
+  isOpen?: boolean;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  deliveryRadiusKm?: number;
 }
 
 export interface Product {

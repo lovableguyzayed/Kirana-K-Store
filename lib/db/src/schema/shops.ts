@@ -21,6 +21,8 @@ export const shopsTable = pgTable("shops", {
   openTime: text("open_time").notNull(),
   closeTime: text("close_time").notNull(),
   isOpen: boolean("is_open").notNull().default(true),
+  // Straight-line distance the shop delivers to.
+  deliveryRadiusKm: doublePrecision("delivery_radius_km").notNull().default(3),
   categories: text("categories").array().notNull(),
   image: text("image"),
   // Last 10 digits of the owner's phone. Null for the seeded demo shops,

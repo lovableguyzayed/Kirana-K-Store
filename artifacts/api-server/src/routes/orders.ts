@@ -17,6 +17,7 @@ import {
   PlaceOrderBody,
   UpdateOrderStatusBody,
 } from "@workspace/api-zod";
+import { distanceKm } from "../lib/distance";
 import {
   callerPhone,
   canManageShop,
@@ -70,12 +71,30 @@ router.post("/orders", requireAuthIfEnabled, async (req, res) => {
   }
 
   const [shop] = await db
-    .select({ id: shopsTable.id, name: shopsTable.name, ownerPhone: shopsTable.ownerPhone })
+    .select()
     .from(shopsTable)
     .where(eq(shopsTable.id, body.shopId))
     .limit(1);
   if (!shop || (!shop.ownerPhone && !demoShopsVisible())) {
     res.status(404).json({ message: "Shop not found" });
+    return;
+  }
+
+  // Only the owner's own switch is checked here; the app also applies the
+  // shop's opening hours.
+  if (!shop.isOpen) {
+    res.status(409).json({ message: `${shop.name} is not taking orders right now.` });
+    return;
+  }
+
+  const distance =
+    body.mode === "delivery" && body.deliveryLocation
+      ? distanceKm(shop, body.deliveryLocation)
+      : null;
+  if (distance !== null && distance > shop.deliveryRadiusKm) {
+    res.status(409).json({
+      message: `This address is ${distance} km away. ${shop.name} delivers up to ${shop.deliveryRadiusKm} km.`,
+    });
     return;
   }
 
@@ -142,6 +161,7 @@ router.post("/orders", requireAuthIfEnabled, async (req, res) => {
       deliveryFee,
       mode: body.mode,
       address: body.address ?? null,
+      distanceKm: distance,
       paymentMethod: body.paymentMethod,
     })
     .returning();

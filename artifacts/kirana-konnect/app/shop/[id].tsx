@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
-import React, { useMemo, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   Image,
   Platform,
@@ -24,7 +24,13 @@ export default function ShopDetailScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { cart, shopProducts, shops, catalogStatus } = useApp();
+  const { cart, shopProducts, shops, catalogStatus, refreshShops } = useApp();
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshShops();
+    }, [refreshShops]),
+  );
 
   const shop = useMemo(() => shops.find((s) => s.id === id), [id, shops]);
   const products = useMemo(
@@ -100,6 +106,9 @@ export default function ShopDetailScreen() {
               </View>
             </View>
             <Text style={styles.hoursText}>{formatShopHours(shop)}</Text>
+            {shop.deliveryRadiusKm !== undefined ? (
+              <Text style={styles.hoursText}>Home delivery up to {shop.deliveryRadiusKm} km</Text>
+            ) : null}
           </View>
         </View>
       </View>
@@ -108,7 +117,9 @@ export default function ShopDetailScreen() {
         <View style={styles.closedBanner}>
           <Feather name="moon" size={15} color="#C62828" />
           <Text style={styles.closedBannerText}>
-            Currently Closed · Opens {formatShopHours(shop).split("–")[0].trim()}
+            {shop.isOpen
+              ? `Currently Closed · Opens ${formatShopHours(shop).split("–")[0].trim()}`
+              : "This shop is not taking orders right now"}
           </Text>
         </View>
       )}

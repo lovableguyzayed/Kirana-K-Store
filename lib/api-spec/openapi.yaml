@@ -171,6 +171,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+    patch:
+      operationId: updateShop
+      tags: [shops]
+      summary: Update a shop
+      description: Opens or closes the shop, or changes its delivery area; owner only
+      parameters:
+        - name: shopId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateShopRequest"
+      responses:
+        "200":
+          description: Updated shop
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shop"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "403":
+          description: Not the shop's owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "404":
+          description: Shop not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
   /shops/{shopId}/products:
     get:
       operationId: listShopProducts
@@ -267,6 +309,12 @@ paths:
                 $ref: "#/components/schemas/ApiErrorResponse"
         "404":
           description: Shop or product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "409":
+          description: Shop is closed, or the address is outside its delivery area
           content:
             application/json:
               schema:
@@ -659,6 +707,9 @@ components:
         address:
           type: string
           nullable: true
+        distanceKm:
+          type: number
+          nullable: true
         paymentMethod:
           type: string
           enum: [cod, upi]
@@ -696,6 +747,21 @@ components:
           enum: [pickup, delivery]
         address:
           type: string
+        deliveryLocation:
+          description: Where the address is, when the customer shared it
+          type: object
+          properties:
+            lat:
+              type: number
+              minimum: -90
+              maximum: 90
+            lng:
+              type: number
+              minimum: -180
+              maximum: 180
+          required:
+            - lat
+            - lng
         paymentMethod:
           type: string
           enum: [cod, upi]
@@ -742,6 +808,8 @@ components:
           type: string
         isOpen:
           type: boolean
+        deliveryRadiusKm:
+          type: number
         categories:
           type: array
           items:
@@ -762,7 +830,17 @@ components:
         - openTime
         - closeTime
         - isOpen
+        - deliveryRadiusKm
         - categories
+    UpdateShopRequest:
+      type: object
+      properties:
+        isOpen:
+          type: boolean
+        deliveryRadiusKm:
+          type: number
+          minimum: 1
+          maximum: 50
     Product:
       type: object
       properties:

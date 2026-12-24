@@ -2,12 +2,14 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 
-import { useApp } from "@/context/AppContext";
+import { LatLng, useApp } from "@/context/AppContext";
 
 export interface SavedAddress {
   id: string;
   label: string;
   address: string;
+  /** Where it is, if the customer shared their location there. */
+  location?: LatLng;
 }
 
 const storageKey = (phone: string) => `kk_addresses_${phone}`;

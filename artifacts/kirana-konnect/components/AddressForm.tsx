@@ -1,11 +1,10 @@
 import { Feather } from "@expo/vector-icons";
-import * as Location from "expo-location";
 import React, { useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 import { SavedAddress, addressIcon } from "@/hooks/useSavedAddresses";
 import { useColors } from "@/hooks/useColors";
-import { describePlace } from "@/utils/locationUtils";
+import { describePlace, locateMe } from "@/utils/locationUtils";
 
 const LABELS = ["Home", "Work", "Other"];
 const MIN_LENGTH = 10;
@@ -21,31 +20,26 @@ export default function AddressForm({ initial, submitLabel, onSubmit, onCancel }
   const colors = useColors();
   const [label, setLabel] = useState(initial?.label ?? "Home");
   const [address, setAddress] = useState(initial?.address ?? "");
+  const [location, setLocation] = useState(initial?.location);
   const [locating, setLocating] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const fillFromLocation = async () => {
     setLocating(true);
     setMessage(null);
-    try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== "granted") {
-        setMessage("Location is turned off for this app. Please type your address.");
-        return;
-      }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      const line = await describePlace(pos.coords.latitude, pos.coords.longitude);
+    const result = await locateMe();
+    if (result.location) {
+      setLocation(result.location);
+      const { lat, lng } = result.location;
+      const line = address.trim() ? null : await describePlace(lat, lng).catch(() => null);
       if (line) {
         setAddress(line);
         setMessage("Please check this and add your house number.");
-      } else {
-        setMessage("Couldn't find your address. Please type it.");
       }
-    } catch {
-      setMessage("Couldn't find your address. Please type it.");
-    } finally {
-      setLocating(false);
+    } else {
+      setMessage(`${result.problem} You can also type your address.`);
     }
+    setLocating(false);
   };
 
   const submit = () => {
@@ -54,7 +48,7 @@ export default function AddressForm({ initial, submitLabel, onSubmit, onCancel }
       setMessage("Enter your full address: house number, street and area.");
       return;
     }
-    onSubmit({ label, address: value });
+    onSubmit({ label, address: value, location });
   };
 
   return (
@@ -98,20 +92,35 @@ export default function AddressForm({ initial, submitLabel, onSubmit, onCancel }
         accessibilityLabel="Delivery address"
       />
 
-      <TouchableOpacity
-        style={styles.locationBtn}
-        onPress={fillFromLocation}
-        disabled={locating}
-        accessibilityLabel="Use my current location"
-        accessibilityRole="button"
-      >
-        {locating ? (
-          <ActivityIndicator size="small" color={colors.primary} />
-        ) : (
-          <Feather name="crosshair" size={16} color={colors.primary} />
-        )}
-        <Text style={[styles.locationText, { color: colors.primary }]}>Use my current location</Text>
-      </TouchableOpacity>
+      {location ? (
+        <View style={styles.locationBtn}>
+          <Feather name="check-circle" size={16} color={colors.primary} />
+          <Text style={[styles.locationText, { color: colors.primary, flex: 1 }]}>Location added</Text>
+          <TouchableOpacity
+            style={styles.removeBtn}
+            onPress={() => setLocation(undefined)}
+            accessibilityLabel="Remove location"
+            accessibilityRole="button"
+          >
+            <Text style={[styles.locationText, { color: colors.mutedForeground }]}>Remove</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <TouchableOpacity
+          style={styles.locationBtn}
+          onPress={fillFromLocation}
+          disabled={locating}
+          accessibilityLabel="Use my current location"
+          accessibilityRole="button"
+        >
+          {locating ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : (
+            <Feather name="crosshair" size={16} color={colors.primary} />
+          )}
+          <Text style={[styles.locationText, { color: colors.primary }]}>Use my current location</Text>
+        </TouchableOpacity>
+      )}
 
       {message ? <Text style={[styles.message, { color: colors.destructive }]}>{message}</Text> : null}
 
@@ -165,6 +174,7 @@ const styles = StyleSheet.create({
   },
   locationBtn: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
   locationText: { fontSize: 14, fontWeight: "600", fontFamily: "Inter_600SemiBold" },
+  removeBtn: { minHeight: 44, paddingHorizontal: 8, justifyContent: "center" },
   message: { fontSize: 14, lineHeight: 20, fontFamily: "Inter_500Medium", fontWeight: "500" },
   actions: { flexDirection: "row", gap: 10 },
   btn: { flex: 1, minHeight: 48, borderRadius: 12, alignItems: "center", justifyContent: "center" },

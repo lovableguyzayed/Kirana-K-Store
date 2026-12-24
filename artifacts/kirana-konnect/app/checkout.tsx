@@ -1,7 +1,7 @@
 import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import * as Haptics from "expo-haptics";
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -17,16 +17,22 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ApiError } from "@workspace/api-client-react";
 
 import AddressForm from "@/components/AddressForm";
+import DeliveryDistance from "@/components/DeliveryDistance";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { addressIcon, useSavedAddresses } from "@/hooks/useSavedAddresses";
 import { formatRupees, paymentLabel } from "@/utils/orderUtils";
-import { isShopCurrentlyOpen } from "@/utils/shopUtils";
+import { deliveryCheck, isShopCurrentlyOpen } from "@/utils/shopUtils";
 
 function describeOrderError(err: unknown): string {
   if (!(err instanceof ApiError)) {
     // No reply: the order may or may not have reached the server.
     return "No reply from the server. Check your internet, then look in My Orders before ordering again.";
+  }
+  if (err.status === 409) {
+    // Closed, or too far to deliver: the server says which.
+    const message = (err.data as { message?: string } | null)?.message;
+    if (message) return message;
   }
   if (err.status === 404) {
     return "The shop or something in your cart is no longer available. Please check your cart.";
@@ -37,7 +43,7 @@ function describeOrderError(err: unknown): string {
 export default function CheckoutScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { cart, cartTotal, cartShopId, deliveryMode, placeOrder, shops } = useApp();
+  const { cart, cartTotal, cartShopId, deliveryMode, placeOrder, shops, refreshShops } = useApp();
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 0);
@@ -56,25 +62,38 @@ export default function CheckoutScreen() {
   const deliveryFee = deliveryMode === "delivery" ? (cartTotal < 200 ? 30 : 0) : 0;
   const grandTotal = cartTotal + deliveryFee;
 
+  // The shop may have closed since the list was loaded.
+  useFocusEffect(
+    useCallback(() => {
+      refreshShops();
+    }, [refreshShops]),
+  );
+
   const handlePlaceOrder = async () => {
     setError(null);
     if (deliveryMode === "delivery" && (showAddressForm || !selectedAddress)) {
       setError("Save your delivery address first.");
       return;
     }
+    if (deliveryMode === "delivery" && shop && deliveryCheck(shop, selectedAddress?.location)?.tooFar) {
+      setError("This address is too far for this shop.");
+      return;
+    }
     if (shop && !isShopCurrentlyOpen(shop)) {
       setError("This shop is closed right now. Please order when it opens.");
+      refreshShops(); // so that trying again works once it has opened
       return;
     }
 
     setPlacing(true);
     try {
-      const order = await placeOrder(selectedAddress?.address ?? "", paymentMethod);
+      const order = await placeOrder(selectedAddress ?? null, paymentMethod);
       if (deliveryMode === "delivery" && selectedAddress) markAddressUsed(selectedAddress.id);
       if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace({ pathname: "/order-success/[id]", params: { id: order.id } });
     } catch (err) {
       setError(describeOrderError(err));
+      refreshShops();
     } finally {
       setPlacing(false);
     }
@@ -127,7 +146,10 @@ export default function CheckoutScreen() {
                           borderColor: active ? colors.primary : colors.border,
                         },
                       ]}
-                      onPress={() => setSelectedId(addr.id)}
+                      onPress={() => {
+                        setSelectedId(addr.id);
+                        setError(null);
+                      }}
                       accessibilityLabel={`Deliver to ${addr.label}, ${addr.address}`}
                       accessibilityRole="radio"
                       accessibilityState={{ selected: active }}
@@ -143,6 +165,17 @@ export default function CheckoutScreen() {
                     </TouchableOpacity>
                   );
                 })}
+                {shop && selectedAddress ? (
+                  <DeliveryDistance
+                    key={selectedAddress.id}
+                    shop={shop}
+                    address={selectedAddress}
+                    onLocated={(location) => {
+                      saveAddress({ ...selectedAddress, location }, selectedAddress.id);
+                      setError(null);
+                    }}
+                  />
+                ) : null}
                 <TouchableOpacity
                   style={styles.addAddressBtn}
                   onPress={() => setAdding(true)}
