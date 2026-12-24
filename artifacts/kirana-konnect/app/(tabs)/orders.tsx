@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import EmptyState from "@/components/ui/EmptyState";
 import { Order, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { shortOrderId } from "@/utils/orderUtils";
 
 const STATUS_COLORS: Record<Order["status"], string> = {
   pending: "#FF9800",
@@ -84,7 +85,7 @@ export default function OrdersScreen() {
               <View style={styles.cardHeader}>
                 <View>
                   <Text style={[styles.shopName, { color: colors.foreground }]}>{order.shopName}</Text>
-                  <Text style={[styles.orderId, { color: colors.mutedForeground }]}>#{order.id.toUpperCase()}</Text>
+                  <Text style={[styles.orderId, { color: colors.mutedForeground }]}>#{shortOrderId(order.id)}</Text>
                 </View>
                 <View
                   style={[styles.statusBadge, { backgroundColor: STATUS_COLORS[order.status] + "20" }]}

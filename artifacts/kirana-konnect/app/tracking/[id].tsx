@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Order, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { shortOrderId } from "@/utils/orderUtils";
 
 type OrderStatus = Order["status"];
 
@@ -305,7 +306,7 @@ export default function TrackingScreen() {
           <Feather name="shopping-bag" size={24} color={colors.primary} />
           <View style={{ flex: 1 }}>
             <Text style={[styles.shopName, { color: colors.foreground }]}>{order.shopName}</Text>
-            <Text style={[styles.orderId, { color: colors.mutedForeground }]}>Order #{order.id.toUpperCase()}</Text>
+            <Text style={[styles.orderId, { color: colors.mutedForeground }]}>Order #{shortOrderId(order.id)}</Text>
           </View>
           <Text style={[styles.orderTotal, { color: colors.primary }]}>₹{order.total + order.deliveryFee}</Text>
         </View>

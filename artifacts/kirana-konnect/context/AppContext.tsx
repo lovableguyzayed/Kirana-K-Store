@@ -75,6 +75,7 @@ export interface Order {
   status: "pending" | "accepted" | "packed" | "out_for_delivery" | "delivered" | "rejected";
   mode: "pickup" | "delivery";
   address?: string;
+  customerPhone?: string;
   paymentMethod: "cod" | "upi";
   placedAt: string;
 }
@@ -95,6 +96,8 @@ interface AppContextType {
   setUserLocation: (loc: LatLng | null) => void;
   isLive: boolean;
   refreshOrders: () => Promise<void>;
+  /** True when the last orders request failed, so the list may be out of date. */
+  ordersLoadFailed: boolean;
   refreshOrder: (orderId: string) => Promise<void>;
   getProductsByShop: (shopId: string) => Product[];
   getProductById: (productId: string) => Product | undefined;
@@ -501,6 +504,7 @@ function apiOrderToApp(o: ApiOrder): Order {
     status: o.status,
     mode: o.mode,
     address: o.address ?? undefined,
+    customerPhone: o.customerPhone,
     paymentMethod: o.paymentMethod,
     placedAt: typeof o.placedAt === "string" ? o.placedAt : new Date(o.placedAt).toISOString(),
   };
@@ -516,6 +520,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [shops, userLocation],
   );
   const [isLive, setIsLive] = useState(false);
+  const [ordersLoadFailed, setOrdersLoadFailed] = useState(false);
   const [selectedShop, setSelectedShop] = useState<Shop | null>(null);
   const [deliveryMode, setDeliveryMode] = useState<"pickup" | "delivery">("delivery");
   const [currentUser, setCurrentUserState] = useState<AppUser | null>(null);
@@ -594,6 +599,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Identify the signed-in user to the API before real SMS login is live
+  // (the server ignores this header once REQUIRE_AUTH is on; a verified
+  // login token always takes precedence). Effects run in order, so this must
+  // stay above every effect that calls the API: the first shop-orders request
+  // is refused without it.
+  useEffect(() => {
+    setExtraHeadersGetter(() =>
+      currentUser ? { "x-demo-phone": currentUser.phone } : null,
+    );
+  }, [currentUser]);
+
   // Pull the signed-in user's orders from the backend (customer: their
   // history; shopkeeper: the shop's incoming orders).
   const refreshOrders = useCallback(async () => {
@@ -604,8 +620,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ? await apiListShopOrders(currentUser.shopId)
           : await apiListOrders({ phone: currentUser.phone });
       setOrders(apiOrders.map(apiOrderToApp));
+      setOrdersLoadFailed(false);
     } catch {
-      // Offline — keep whatever we have locally.
+      // Keep whatever we have locally, but let screens say it may be stale.
+      setOrdersLoadFailed(true);
     }
   }, [currentUser]);
 
@@ -624,15 +642,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // Offline or locally-created order — nothing to refresh.
     }
   }, []);
-
-  // Identify the signed-in user to the API before real SMS login is live
-  // (the server ignores this header once REQUIRE_AUTH is on; a verified
-  // login token always takes precedence).
-  useEffect(() => {
-    setExtraHeadersGetter(() =>
-      currentUser ? { "x-demo-phone": currentUser.phone } : null,
-    );
-  }, [currentUser]);
 
   // Shopkeepers see their full inventory, including hidden products.
   const refreshInventory = useCallback(async (shopId: string) => {
@@ -899,6 +908,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setUserLocation,
         isLive,
         refreshOrders,
+        ordersLoadFailed,
         refreshOrder,
         getProductsByShop: getProductsByShopCtx,
         getProductById: getProductByIdCtx,

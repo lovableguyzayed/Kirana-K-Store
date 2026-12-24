@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useMemo, useState } from "react";
 import {
+  Linking,
   Platform,
   RefreshControl,
   ScrollView,
@@ -12,21 +13,62 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import OrdersStaleBanner from "@/components/OrdersStaleBanner";
 import { Order, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { formatItemQuantity, shortOrderId } from "@/utils/orderUtils";
+
+/**
+ * Everything needed to pack and deliver an order. Shown on new and active
+ * orders alike, so nothing disappears once an order is accepted.
+ */
+function OrderDetails({ order }: { order: Order }) {
+  const colors = useColors();
+  const phone = order.customerPhone;
+  const isDelivery = order.mode === "delivery";
+
+  return (
+    <>
+      <View style={styles.itemsList}>
+        {order.items.map((item) => (
+          <View key={item.id} style={styles.itemRow}>
+            <Text style={[styles.itemName, { color: colors.foreground }]}>{item.name}</Text>
+            <Text style={[styles.itemQty, { color: colors.foreground }]}>{formatItemQuantity(item)}</Text>
+          </View>
+        ))}
+      </View>
+
+      <View style={[styles.customerBox, { backgroundColor: colors.background, borderColor: colors.border }]}>
+        <View style={styles.customerRow}>
+          <Feather name={isDelivery ? "map-pin" : "shopping-bag"} size={16} color={colors.primary} style={styles.customerIcon} />
+          <Text style={[styles.customerText, { color: colors.foreground }]} selectable>
+            {isDelivery ? order.address || "No address given — call the customer" : "Pickup — customer will come to the shop"}
+          </Text>
+        </View>
+        <Text style={[styles.modeText, { color: colors.mutedForeground }]}>
+          {isDelivery ? `Delivery · ₹${order.deliveryFee}` : "Pickup"} · {order.paymentMethod.toUpperCase()}
+        </Text>
+        {phone ? (
+          <TouchableOpacity
+            style={[styles.callBtn, { borderColor: colors.primary, backgroundColor: colors.primary + "12" }]}
+            onPress={() => Linking.openURL(`tel:+91${phone}`)}
+            accessibilityLabel={`Call customer ${phone}`}
+            accessibilityRole="button"
+          >
+            <Feather name="phone" size={16} color={colors.primary} />
+            <Text style={[styles.callText, { color: colors.primary }]}>Call {phone}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </>
+  );
+}
 
 export default function ShopkeeperOrders() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { orders, updateOrderStatus, currentUser, refreshOrders } = useApp();
+  const { orders, updateOrderStatus, currentUser, refreshOrders, ordersLoadFailed } = useApp();
 
-  // Poll for incoming orders so new ones appear without a manual refresh.
-  React.useEffect(() => {
-    const t = setInterval(() => {
-      refreshOrders();
-    }, 15000);
-    return () => clearInterval(t);
-  }, [refreshOrders]);
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 84 : 0);
 
@@ -84,6 +126,8 @@ export default function ShopkeeperOrders() {
         contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: bottomPad + 16 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       >
+        <OrdersStaleBanner />
+
         {newOrders.length > 0 && (
           <View>
             <Text style={[styles.sectionLabel, { color: colors.foreground }]}>New Orders</Text>
@@ -91,26 +135,14 @@ export default function ShopkeeperOrders() {
               <View key={order.id} style={[styles.orderCard, { backgroundColor: colors.card, borderColor: colors.accent + "40" }]}>
                 <View style={styles.orderHeader}>
                   <View>
-                    <Text style={[styles.orderId, { color: colors.foreground }]}>Order #{order.id.toUpperCase()}</Text>
+                    <Text style={[styles.orderId, { color: colors.foreground }]}>Order #{shortOrderId(order.id)}</Text>
                     <Text style={[styles.orderTime, { color: colors.mutedForeground }]}>
                       {new Date(order.placedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                     </Text>
                   </View>
                   <Text style={[styles.orderTotal, { color: colors.primary }]}>₹{order.total + order.deliveryFee}</Text>
                 </View>
-                <View style={styles.itemsList}>
-                  {order.items.map((item) => (
-                    <Text key={item.id} style={[styles.itemText, { color: colors.mutedForeground }]}>
-                      {item.quantity}× {item.name}
-                    </Text>
-                  ))}
-                </View>
-                <View style={[styles.modeRow, { backgroundColor: colors.muted, borderRadius: 8 }]}>
-                  <Feather name={order.mode === "delivery" ? "truck" : "shopping-bag"} size={14} color={colors.mutedForeground} />
-                  <Text style={[styles.modeText, { color: colors.mutedForeground }]}>
-                    {order.mode === "delivery" ? `Delivery · ₹${order.deliveryFee}` : "Pickup"} · {order.paymentMethod.toUpperCase()}
-                  </Text>
-                </View>
+                <OrderDetails order={order} />
                 <View style={styles.actionBtns}>
                   <TouchableOpacity
                     style={[styles.rejectBtn, { borderColor: colors.destructive }]}
@@ -143,13 +175,14 @@ export default function ShopkeeperOrders() {
               <View key={order.id} style={[styles.orderCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <View style={styles.orderHeader}>
                   <View>
-                    <Text style={[styles.orderId, { color: colors.foreground }]}>#{order.id.toUpperCase()}</Text>
+                    <Text style={[styles.orderId, { color: colors.foreground }]}>#{shortOrderId(order.id)}</Text>
                     <Text style={[styles.orderTime, { color: colors.mutedForeground }]}>
-                      {order.items.length} items · {order.mode}
+                      {new Date(order.placedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                     </Text>
                   </View>
                   <Text style={[styles.orderTotal, { color: colors.primary }]}>₹{order.total + order.deliveryFee}</Text>
                 </View>
+                <OrderDetails order={order} />
                 <View style={styles.statusRow}>
                   {order.status === "accepted" && (
                     <TouchableOpacity
@@ -192,7 +225,7 @@ export default function ShopkeeperOrders() {
           </View>
         )}
 
-        {newOrders.length === 0 && activeOrders.length === 0 && (
+        {newOrders.length === 0 && activeOrders.length === 0 && !ordersLoadFailed && (
           <View style={styles.empty}>
             <Feather name="inbox" size={48} color={colors.mutedForeground} />
             <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No pending orders</Text>
@@ -233,9 +266,24 @@ const styles = StyleSheet.create({
   orderId: { fontSize: 14, fontWeight: "700", fontFamily: "Inter_700Bold" },
   orderTime: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
   orderTotal: { fontSize: 17, fontWeight: "800", fontFamily: "Inter_700Bold" },
-  itemsList: { gap: 3 },
-  itemText: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  modeRow: { flexDirection: "row", alignItems: "center", gap: 6, padding: 8 },
+  itemsList: { gap: 6 },
+  itemRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
+  itemName: { flex: 1, fontSize: 15, fontFamily: "Inter_400Regular" },
+  itemQty: { fontSize: 15, fontWeight: "700", fontFamily: "Inter_700Bold" },
+  customerBox: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 8 },
+  customerRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  customerIcon: { marginTop: 2 },
+  customerText: { flex: 1, fontSize: 15, lineHeight: 21, fontFamily: "Inter_500Medium", fontWeight: "500" },
+  callBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    minHeight: 46,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  callText: { fontSize: 15, fontWeight: "700", fontFamily: "Inter_700Bold" },
   modeText: { fontSize: 12, fontFamily: "Inter_500Medium", fontWeight: "500" },
   actionBtns: { flexDirection: "row", gap: 10 },
   rejectBtn: {

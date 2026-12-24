@@ -5,7 +5,7 @@ import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
 import { Feather } from "@expo/vector-icons";
 import { SymbolView } from "expo-symbols";
 import React, { useEffect, useMemo } from "react";
-import { Platform, StyleSheet, View, useColorScheme } from "react-native";
+import { AppState, Platform, StyleSheet, View, useColorScheme } from "react-native";
 
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
@@ -88,7 +88,20 @@ function ClassicTabLayout({ pendingCount }: { pendingCount: number }) {
 }
 
 export default function ShopkeeperLayout() {
-  const { currentUser, orders } = useApp();
+  const { currentUser, orders, refreshOrders } = useApp();
+
+  // Keep orders fresh on every shopkeeper tab: poll while the app is open and
+  // check at once when it comes back to the foreground.
+  useEffect(() => {
+    const t = setInterval(refreshOrders, 15000);
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") refreshOrders();
+    });
+    return () => {
+      clearInterval(t);
+      sub.remove();
+    };
+  }, [refreshOrders]);
 
   const shopId = currentUser?.shopId ?? "s1";
   const pendingCount = useMemo(
