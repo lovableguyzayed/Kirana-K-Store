@@ -97,3 +97,13 @@ export function requireAuthIfEnabled(
   }
   next();
 }
+
+/**
+ * The seeded sample shops have no owner, so nobody would fulfil an order
+ * placed there. Production hides them unless SHOW_DEMO_SHOPS=true; their data
+ * stays in the database either way.
+ */
+export function demoShopsVisible(): boolean {
+  const setting = process.env["SHOW_DEMO_SHOPS"];
+  return setting ? setting === "true" : process.env["NODE_ENV"] !== "production";
+}

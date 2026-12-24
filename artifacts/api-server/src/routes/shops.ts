@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { asc, and, eq } from "drizzle-orm";
+import { asc, and, eq, isNotNull } from "drizzle-orm";
 import { db, productsTable, shopsTable } from "@workspace/db";
 import {
   GetMyShopResponse,
@@ -9,7 +9,7 @@ import {
   ListShopsResponse,
   RegisterShopBody,
 } from "@workspace/api-zod";
-import { callerPhone, canManageShop, requireAuthIfEnabled } from "../middlewares/auth";
+import { callerPhone, canManageShop, demoShopsVisible, requireAuthIfEnabled } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
@@ -19,6 +19,7 @@ router.get("/shops", async (_req, res) => {
   const shops = await db
     .select()
     .from(shopsTable)
+    .where(demoShopsVisible() ? undefined : isNotNull(shopsTable.ownerPhone))
     .orderBy(asc(shopsTable.name));
   res.json(ListShopsResponse.parse(shops));
 });

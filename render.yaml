@@ -31,6 +31,10 @@ services:
       # requests are then rejected and identity comes only from login tokens.
       - key: REQUIRE_AUTH
         value: "false"
+      # The seeded sample shops have no owner to fulfil orders. Set to "true"
+      # only to show them while testing; no data is deleted either way.
+      - key: SHOW_DEMO_SHOPS
+        value: "false"
       # Comma-separated list of origins allowed by CORS, e.g.
       # "https://app.yourdomain.com,https://kirana-web.onrender.com".
       # Leave unset to allow all origins (fine while testing, not for production).

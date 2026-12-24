@@ -20,6 +20,7 @@ import {
 import {
   callerPhone,
   canManageShop,
+  demoShopsVisible,
   normalizePhone,
   requireAuthIfEnabled,
 } from "../middlewares/auth";
@@ -69,11 +70,11 @@ router.post("/orders", requireAuthIfEnabled, async (req, res) => {
   }
 
   const [shop] = await db
-    .select({ id: shopsTable.id, name: shopsTable.name })
+    .select({ id: shopsTable.id, name: shopsTable.name, ownerPhone: shopsTable.ownerPhone })
     .from(shopsTable)
     .where(eq(shopsTable.id, body.shopId))
     .limit(1);
-  if (!shop) {
+  if (!shop || (!shop.ownerPhone && !demoShopsVisible())) {
     res.status(404).json({ message: "Shop not found" });
     return;
   }

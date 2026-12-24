@@ -1,30 +1,38 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
   ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { ApiError } from "@workspace/api-client-react";
+
+import AddressForm from "@/components/AddressForm";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { formatRupees } from "@/utils/orderUtils";
+import { addressIcon, useSavedAddresses } from "@/hooks/useSavedAddresses";
+import { formatRupees, paymentLabel } from "@/utils/orderUtils";
 import { isShopCurrentlyOpen } from "@/utils/shopUtils";
 
-const ADDRESSES = [
-  { id: "a1", label: "Home", address: "Block A-204, Sector 5, Noida, UP 201301" },
-  { id: "a2", label: "Work", address: "DLF Cybercity, Gurugram, HR 122002" },
-];
+function describeOrderError(err: unknown): string {
+  if (!(err instanceof ApiError)) {
+    // No reply: the order may or may not have reached the server.
+    return "No reply from the server. Check your internet, then look in My Orders before ordering again.";
+  }
+  if (err.status === 404) {
+    return "The shop or something in your cart is no longer available. Please check your cart.";
+  }
+  return "Your order was not placed. Your cart is safe. Please try again.";
+}
 
 export default function CheckoutScreen() {
   const colors = useColors();
@@ -34,50 +42,42 @@ export default function CheckoutScreen() {
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 0);
 
-  const [selectedAddress, setSelectedAddress] = useState(ADDRESSES[0]);
-  const [customAddress, setCustomAddress] = useState("");
-  const [useCustom, setUseCustom] = useState(false);
-  const [addressError, setAddressError] = useState<string | null>(null);
+  const { addresses, loaded, saveAddress, markAddressUsed } = useSavedAddresses();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const selectedAddress = addresses.find((a) => a.id === selectedId) ?? addresses[0];
+  const showAddressForm = loaded && (adding || addresses.length === 0);
+  const [error, setError] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<"cod" | "upi">("cod");
   const [placing, setPlacing] = useState(false);
-  const customAddressRef = useRef<TextInput>(null);
 
   // The shop being ordered from is the one the cart items belong to.
   const shop = shops.find((s) => s.id === cartShopId);
   const deliveryFee = deliveryMode === "delivery" ? (cartTotal < 200 ? 30 : 0) : 0;
   const grandTotal = cartTotal + deliveryFee;
 
-  const finalAddress = useCustom ? customAddress : selectedAddress.address;
-
-  const handlePlaceOrder = () => {
-    if (deliveryMode === "delivery" && !finalAddress.trim()) {
-      setAddressError("Please enter a delivery address");
-      if (useCustom) customAddressRef.current?.focus();
+  const handlePlaceOrder = async () => {
+    setError(null);
+    if (deliveryMode === "delivery" && (showAddressForm || !selectedAddress)) {
+      setError("Save your delivery address first.");
       return;
     }
-    setAddressError(null);
-
     if (shop && !isShopCurrentlyOpen(shop)) {
-      Alert.alert(
-        "Store Closed",
-        "This store is currently closed and cannot accept new orders.",
-        [{ text: "OK" }]
-      );
+      setError("This shop is closed right now. Please order when it opens.");
       return;
     }
 
     setPlacing(true);
-    if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    (async () => {
-      try {
-        const order = await placeOrder(finalAddress.trim(), paymentMethod);
-        setPlacing(false);
-        router.replace({ pathname: "/order-success/[id]", params: { id: order.id } });
-      } catch {
-        setPlacing(false);
-        Alert.alert("Error", "Could not place order. Please try again.");
-      }
-    })();
+    try {
+      const order = await placeOrder(selectedAddress?.address ?? "", paymentMethod);
+      if (deliveryMode === "delivery" && selectedAddress) markAddressUsed(selectedAddress.id);
+      if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.replace({ pathname: "/order-success/[id]", params: { id: order.id } });
+    } catch (err) {
+      setError(describeOrderError(err));
+    } finally {
+      setPlacing(false);
+    }
   };
 
   return (
@@ -102,71 +102,57 @@ export default function CheckoutScreen() {
         {deliveryMode === "delivery" && (
           <View>
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Delivery Address</Text>
-            {ADDRESSES.map((addr) => (
-              <TouchableOpacity
-                key={addr.id}
-                style={[
-                  styles.addressCard,
-                  {
-                    backgroundColor: !useCustom && selectedAddress.id === addr.id ? colors.primary + "10" : colors.card,
-                    borderColor: !useCustom && selectedAddress.id === addr.id ? colors.primary : colors.border,
-                  },
-                ]}
-                onPress={() => { setSelectedAddress(addr); setUseCustom(false); setAddressError(null); }}
-                accessibilityLabel={`Select ${addr.label} address`}
-                accessibilityRole="radio"
-              >
-                <View style={[styles.addrIcon, { backgroundColor: !useCustom && selectedAddress.id === addr.id ? colors.primary : colors.muted }]}>
-                  <Feather name={addr.label === "Home" ? "home" : "briefcase"} size={16} color={!useCustom && selectedAddress.id === addr.id ? "#fff" : colors.mutedForeground} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.addrLabel, { color: colors.foreground }]}>{addr.label}</Text>
-                  <Text style={[styles.addrText, { color: colors.mutedForeground }]}>{addr.address}</Text>
-                </View>
-                {!useCustom && selectedAddress.id === addr.id && (
-                  <Feather name="check-circle" size={20} color={colors.primary} />
-                )}
-              </TouchableOpacity>
-            ))}
-
-            <TouchableOpacity
-              style={[
-                styles.addressCard,
-                {
-                  backgroundColor: useCustom ? colors.primary + "10" : colors.card,
-                  borderColor: useCustom ? colors.primary : colors.border,
-                },
-              ]}
-              onPress={() => { setUseCustom(true); setTimeout(() => customAddressRef.current?.focus(), 100); }}
-              accessibilityLabel="Enter custom address"
-              accessibilityRole="radio"
-            >
-              <View style={[styles.addrIcon, { backgroundColor: useCustom ? colors.primary : colors.muted }]}>
-                <Feather name="edit-2" size={16} color={useCustom ? "#fff" : colors.mutedForeground} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.addrLabel, { color: colors.foreground }]}>Enter address</Text>
-                {useCustom ? (
-                  <TextInput
-                    ref={customAddressRef}
-                    style={[styles.customAddrInput, { color: colors.foreground }]}
-                    placeholder="Type your full address..."
-                    placeholderTextColor={colors.mutedForeground}
-                    value={customAddress}
-                    onChangeText={(v) => { setCustomAddress(v); if (v.trim()) setAddressError(null); }}
-                    multiline
-                    accessibilityLabel="Delivery address"
-                    accessibilityHint="Enter your full delivery address"
-                  />
-                ) : (
-                  <Text style={[styles.addrText, { color: colors.mutedForeground }]}>Type a different address</Text>
-                )}
-              </View>
-              {useCustom && <Feather name="check-circle" size={20} color={colors.primary} />}
-            </TouchableOpacity>
-
-            {addressError && (
-              <Text style={styles.errorText}>{addressError}</Text>
+            {showAddressForm ? (
+              <AddressForm
+                submitLabel="Save address"
+                onSubmit={(fields) => {
+                  saveAddress(fields);
+                  setSelectedId(null); // the new address is first in the list
+                  setAdding(false);
+                  setError(null);
+                }}
+                onCancel={addresses.length > 0 ? () => setAdding(false) : undefined}
+              />
+            ) : (
+              <>
+                {addresses.map((addr) => {
+                  const active = addr.id === selectedAddress?.id;
+                  return (
+                    <TouchableOpacity
+                      key={addr.id}
+                      style={[
+                        styles.addressCard,
+                        {
+                          backgroundColor: active ? colors.primary + "10" : colors.card,
+                          borderColor: active ? colors.primary : colors.border,
+                        },
+                      ]}
+                      onPress={() => setSelectedId(addr.id)}
+                      accessibilityLabel={`Deliver to ${addr.label}, ${addr.address}`}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <View style={[styles.addrIcon, { backgroundColor: active ? colors.primary : colors.muted }]}>
+                        <Feather name={addressIcon(addr.label)} size={16} color={active ? "#fff" : colors.mutedForeground} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.addrLabel, { color: colors.foreground }]}>{addr.label}</Text>
+                        <Text style={[styles.addrText, { color: colors.mutedForeground }]}>{addr.address}</Text>
+                      </View>
+                      {active && <Feather name="check-circle" size={20} color={colors.primary} />}
+                    </TouchableOpacity>
+                  );
+                })}
+                <TouchableOpacity
+                  style={styles.addAddressBtn}
+                  onPress={() => setAdding(true)}
+                  accessibilityLabel="Add another address"
+                  accessibilityRole="button"
+                >
+                  <Feather name="plus" size={16} color={colors.primary} />
+                  <Text style={[styles.addAddressText, { color: colors.primary }]}>Add another address</Text>
+                </TouchableOpacity>
+              </>
             )}
           </View>
         )}
@@ -175,9 +161,9 @@ export default function CheckoutScreen() {
           <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Payment Method</Text>
           <View style={{ gap: 10 }}>
             {[
-              { id: "cod" as const, label: "Cash on Delivery", icon: "dollar-sign" as const, desc: "Pay when you receive" },
-              { id: "upi" as const, label: "UPI", icon: "smartphone" as const, desc: "GPay, PhonePe, Paytm" },
-            ].map((pm) => (
+              { id: "cod" as const, icon: "dollar-sign" as const, desc: "Pay the shop in cash" },
+              { id: "upi" as const, icon: "smartphone" as const, desc: "Pay the shop by GPay, PhonePe or Paytm. Nothing is charged now." },
+            ].map((pm) => ({ ...pm, label: paymentLabel({ mode: deliveryMode, paymentMethod: pm.id }) })).map((pm) => (
               <TouchableOpacity
                 key={pm.id}
                 style={[
@@ -236,6 +222,9 @@ export default function CheckoutScreen() {
       </ScrollView>
 
       <View style={[styles.placeOrderBar, { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: bottomPad + 12 }]}>
+        {error ? (
+          <Text style={styles.errorText} accessibilityRole="alert">{error}</Text>
+        ) : null}
         <TouchableOpacity
           style={[styles.placeOrderBtn, { backgroundColor: colors.primary }]}
           onPress={handlePlaceOrder}
@@ -295,18 +284,14 @@ const styles = StyleSheet.create({
   },
   addrLabel: { fontSize: 14, fontWeight: "700", fontFamily: "Inter_700Bold" },
   addrText: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2, lineHeight: 16 },
-  customAddrInput: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    marginTop: 4,
-    minHeight: 40,
-  },
+  addAddressBtn: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
+  addAddressText: { fontSize: 14, fontWeight: "600", fontFamily: "Inter_600SemiBold" },
   errorText: {
     color: "#ef4444",
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    marginTop: -4,
-    marginBottom: 4,
+    fontSize: 14,
+    lineHeight: 20,
+    fontFamily: "Inter_500Medium",
+    marginBottom: 10,
   },
   payCard: {
     borderRadius: 14,

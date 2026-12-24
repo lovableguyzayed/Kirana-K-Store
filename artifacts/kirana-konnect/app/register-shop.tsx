@@ -22,6 +22,7 @@ import { CATEGORY_COLORS, CATEGORY_ICONS } from "@/constants/categories";
 import { useApp } from "@/context/AppContext";
 import { useToast } from "@/context/ToastContext";
 import { useColors } from "@/hooks/useColors";
+import { describePlace } from "@/utils/locationUtils";
 
 const CATEGORIES = Object.keys(CATEGORY_ICONS);
 const STEP_MINUTES = 30;
@@ -94,13 +95,8 @@ export default function RegisterShopScreen() {
       // shopkeeper already typed.
       if (!address.trim()) {
         try {
-          const [place] = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
-          if (place) {
-            const parts = [place.name, place.street, place.district, place.city, place.postalCode]
-              .filter((x): x is string => !!x && x.trim().length > 0);
-            const line = [...new Set(parts)].join(", ");
-            if (line) setAddress(line);
-          }
+          const line = await describePlace(lat, lng);
+          if (line) setAddress(line);
         } catch {
           // Reverse geocoding is a nicety; the shopkeeper can type it.
         }

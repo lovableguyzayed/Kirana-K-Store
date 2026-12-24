@@ -13,7 +13,9 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import CartBar from "@/components/CartBar";
+import CatalogStatus from "@/components/CatalogStatus";
 import ProductCard from "@/components/ProductCard";
+import EmptyState from "@/components/ui/EmptyState";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { formatShopHours, isShopCurrentlyOpen } from "@/utils/shopUtils";
@@ -22,7 +24,7 @@ export default function ShopDetailScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { cart, shopProducts, shops } = useApp();
+  const { cart, shopProducts, shops, catalogStatus } = useApp();
 
   const shop = useMemo(() => shops.find((s) => s.id === id), [id, shops]);
   const products = useMemo(
@@ -39,7 +41,25 @@ export default function ShopDetailScreen() {
 
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 0);
 
-  if (!shop) return null;
+  if (!shop) {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background, paddingTop: insets.top + (Platform.OS === "web" ? 67 : 16) }]}>
+        <TouchableOpacity
+          style={[styles.backBtn, { marginHorizontal: 16 }]}
+          onPress={() => router.back()}
+          accessibilityLabel="Go back"
+          accessibilityRole="button"
+        >
+          <Feather name="arrow-left" size={22} color={colors.foreground} />
+        </TouchableOpacity>
+        {catalogStatus === "ready" ? (
+          <EmptyState icon="shopping-bag" title="This shop is not available" ctaLabel="See other shops" onCta={() => router.replace("/(tabs)")} />
+        ) : (
+          <CatalogStatus />
+        )}
+      </View>
+    );
+  }
 
   const shopOpen = isShopCurrentlyOpen(shop);
 

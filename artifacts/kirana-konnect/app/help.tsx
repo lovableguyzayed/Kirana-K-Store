@@ -24,11 +24,11 @@ const FAQS = [
   },
   {
     q: "How does delivery work?",
-    a: "After placing an order, the shopkeeper packs your items and dispatches a delivery partner. You can track their location live on the Order Tracking screen.",
+    a: "The shop accepts your order, packs it and sends it to your address. The Order Tracking screen shows which step it has reached.",
   },
   {
     q: "What payment methods are accepted?",
-    a: "We currently accept Cash on Delivery (COD) and UPI (GPay, PhonePe, Paytm). Select your preferred method at checkout.",
+    a: "You pay the shop directly when you get your order, in cash or by UPI (GPay, PhonePe, Paytm). Nothing is charged in the app.",
   },
   {
     q: "Can I reorder from a previous order?",
