@@ -113,6 +113,53 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+  /me/push-token:
+    put:
+      operationId: registerPushToken
+      tags: [shops]
+      summary: Ring this phone for the caller's new orders
+      description: Links an installed app to the calling shopkeeper
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushTokenRequest"
+      responses:
+        "204":
+          description: Registered
+        "400":
+          description: Not a push token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "401":
+          description: Caller not identified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+    delete:
+      operationId: removePushToken
+      tags: [shops]
+      summary: Stop ringing this phone
+      description: Called on logout; needs only the token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushTokenRequest"
+      responses:
+        "204":
+          description: Removed, or was not registered
+        "400":
+          description: Not a push token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
   /shops/{shopId}/inventory:
     get:
       operationId: listShopInventory
@@ -832,6 +879,15 @@ components:
         - isOpen
         - deliveryRadiusKm
         - categories
+    PushTokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          maxLength: 200
+          pattern: '^Expo(nent)?PushToken\[[^\[\]]+\]$'
+      required:
+        - token
     UpdateShopRequest:
       type: object
       properties:

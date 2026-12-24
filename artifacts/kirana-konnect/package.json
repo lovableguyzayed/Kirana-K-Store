@@ -58,6 +58,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.6",
+    "expo-notifications": "~0.32.17",
     "expo-updates": "~29.0.19",
     "react-native-url-polyfill": "^4.0.0",
     "react-native-webview": "13.15.0"

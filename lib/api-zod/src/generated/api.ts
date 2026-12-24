@@ -113,6 +113,40 @@ export const GetMyShopResponse = zod.object({
 });
 
 /**
+ * Links an installed app to the calling shopkeeper
+ * @summary Ring this phone for the caller's new orders
+ */
+export const registerPushTokenBodyTokenMax = 200;
+
+export const registerPushTokenBodyTokenRegExp = new RegExp(
+  "^Expo(nent)?PushToken\\[[^\\[\\]]+\\]$",
+);
+
+export const RegisterPushTokenBody = zod.object({
+  token: zod
+    .string()
+    .max(registerPushTokenBodyTokenMax)
+    .regex(registerPushTokenBodyTokenRegExp),
+});
+
+/**
+ * Called on logout; needs only the token
+ * @summary Stop ringing this phone
+ */
+export const removePushTokenBodyTokenMax = 200;
+
+export const removePushTokenBodyTokenRegExp = new RegExp(
+  "^Expo(nent)?PushToken\\[[^\\[\\]]+\\]$",
+);
+
+export const RemovePushTokenBody = zod.object({
+  token: zod
+    .string()
+    .max(removePushTokenBodyTokenMax)
+    .regex(removePushTokenBodyTokenRegExp),
+});
+
+/**
  * All products including inactive ones; shop owner only
  * @summary List a shop's full inventory
  */

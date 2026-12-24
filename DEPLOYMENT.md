@@ -266,6 +266,33 @@ Put these in EAS build profiles (`eas.json` → `build.production.env`) or the
 Render static-site environment — `EXPO_PUBLIC_*` values are baked into the
 bundle at build time, so a changed URL requires a rebuild.
 
+### 3.1 New-order alerts (Firebase, free)
+
+Android delivers notifications through Firebase. The app needs two files from
+one Firebase project, once:
+
+1. <https://console.firebase.google.com> → create a project. Analytics is not
+   needed.
+2. Add an **Android** app with the package name `com.kiranakonnect.app`, and
+   download **google-services.json**. Commit it as
+   `artifacts/kirana-konnect/google-services.json`. It holds public
+   identifiers, not secrets.
+3. Project settings → **Service accounts** → **Generate new private key**.
+   This file **is secret**: never commit or share it.
+4. <https://expo.dev> → the kirana-konnect project → Project settings →
+   **Credentials** → Android → `com.kiranakonnect.app` → **FCM V1 service
+   account key** → upload the file from step 3.
+5. Build a new APK. An over-the-air update cannot add notifications.
+
+A shopkeeper's dashboard says whether that phone rings. If it says it does but
+nothing arrives, search Render's logs for `Order alert failed`:
+`InvalidCredentials` or `MismatchSenderId` means step 4 is missing or used a
+different Firebase project.
+
+The sound belongs to the `new-orders` channel, which Android fixes when it is
+first created. To change the sound, use a new channel id in both
+`utils/orderAlerts.ts` and the server's `lib/push.ts`.
+
 ---
 
 ## 4. Distributing the app so anyone can download it

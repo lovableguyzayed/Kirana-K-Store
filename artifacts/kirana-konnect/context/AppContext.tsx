@@ -28,6 +28,7 @@ import {
   type Shop as ApiShop,
 } from "@workspace/api-client-react";
 
+import { stopOrderAlerts } from "@/utils/orderAlerts";
 import { distanceKm, formatDistance } from "@/utils/shopUtils";
 import { supabase } from "@/utils/supabase";
 
@@ -366,7 +367,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     });
     AsyncStorage.getItem("kk_user").then((val) => {
-      if (val) setCurrentUserState(JSON.parse(val));
+      const user: AppUser | null = val ? JSON.parse(val) : null;
+      if (user) setCurrentUserState(user);
+      if (user?.role !== "shopkeeper") stopOrderAlerts();
     });
   }, []);
 
@@ -388,6 +391,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const setCurrentUser = useCallback((user: AppUser | null) => {
     setCurrentUserState(user);
+    if (user?.role !== "shopkeeper") stopOrderAlerts();
     // Logging out must also end the Supabase session; otherwise its token
     // would keep being attached to API requests.
     if (!user) {
