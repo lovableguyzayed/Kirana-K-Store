@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
-import React, { useRef, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -29,7 +29,13 @@ const SHEET_EXPANDED = SCREEN_H * 0.65;
 export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { cartCount, shops, catalogStatus, reloadCatalog } = useApp();
+  const { cartCount, shops, catalogStatus, reloadCatalog, refreshShops } = useApp();
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshShops();
+    }, [refreshShops]),
+  );
   const [activeFilter, setActiveFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedPin, setSelectedPin] = useState<Shop | null>(null);

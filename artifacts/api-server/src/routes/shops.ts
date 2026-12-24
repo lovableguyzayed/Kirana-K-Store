@@ -8,6 +8,8 @@ import {
   ListShopProductsResponse,
   ListShopsResponse,
   RegisterShopBody,
+  UpdateShopBody,
+  UpdateShopResponse,
 } from "@workspace/api-zod";
 import { callerPhone, canManageShop, demoShopsVisible, requireAuthIfEnabled } from "../middlewares/auth";
 
@@ -117,6 +119,41 @@ router.get("/shops/:shopId", async (req, res) => {
   }
 
   res.json(GetShopResponse.parse(shop));
+});
+
+router.patch<{ shopId: string }>("/shops/:shopId", requireAuthIfEnabled, async (req, res) => {
+  const parsed = UpdateShopBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ message: parsed.error.issues[0]?.message ?? "Invalid request" });
+    return;
+  }
+  const { isOpen, deliveryRadiusKm } = parsed.data;
+  if (isOpen === undefined && deliveryRadiusKm === undefined) {
+    res.status(400).json({ message: "Nothing to update" });
+    return;
+  }
+
+  const [shop] = await db
+    .select({ id: shopsTable.id, ownerPhone: shopsTable.ownerPhone })
+    .from(shopsTable)
+    .where(eq(shopsTable.id, req.params.shopId))
+    .limit(1);
+  if (!shop) {
+    res.status(404).json({ message: "Shop not found" });
+    return;
+  }
+  if (!canManageShop(shop, req)) {
+    res.status(403).json({ message: "Not allowed to change this shop" });
+    return;
+  }
+
+  const [updated] = await db
+    .update(shopsTable)
+    .set({ isOpen, deliveryRadiusKm })
+    .where(eq(shopsTable.id, shop.id))
+    .returning();
+
+  res.json(UpdateShopResponse.parse(updated));
 });
 
 router.get("/shops/:shopId/products", async (req, res) => {

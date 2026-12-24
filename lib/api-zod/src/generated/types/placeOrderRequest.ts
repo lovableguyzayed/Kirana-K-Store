@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { PlaceOrderRequestDeliveryLocation } from "./placeOrderRequestDeliveryLocation";
 import type { PlaceOrderRequestItemsItem } from "./placeOrderRequestItemsItem";
 import type { PlaceOrderRequestMode } from "./placeOrderRequestMode";
 import type { PlaceOrderRequestPaymentMethod } from "./placeOrderRequestPaymentMethod";
@@ -14,6 +15,8 @@ export interface PlaceOrderRequest {
   customerPhone: string;
   mode: PlaceOrderRequestMode;
   address?: string;
+  /** Where the address is, when the customer shared it */
+  deliveryLocation?: PlaceOrderRequestDeliveryLocation;
   paymentMethod: PlaceOrderRequestPaymentMethod;
   /** @minItems 1 */
   items: PlaceOrderRequestItemsItem[];

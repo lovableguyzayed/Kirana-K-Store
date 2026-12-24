@@ -17,6 +17,7 @@ import OrdersStaleBanner from "@/components/OrdersStaleBanner";
 import { Order, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { formatItemQuantity, formatRupees, paymentLabel, shortOrderId } from "@/utils/orderUtils";
+import { formatDistance } from "@/utils/shopUtils";
 
 /**
  * Everything needed to pack and deliver an order. Shown on new and active
@@ -45,6 +46,13 @@ function OrderDetails({ order }: { order: Order }) {
             {isDelivery ? order.address || "No address given — call the customer" : "Pickup — customer will come to the shop"}
           </Text>
         </View>
+        {isDelivery ? (
+          <Text style={[styles.modeText, { color: colors.mutedForeground }]}>
+            {order.distanceKm === undefined
+              ? "Distance not known. Check the address before you accept."
+              : `${formatDistance(order.distanceKm)} from your shop`}
+          </Text>
+        ) : null}
         <Text style={[styles.modeText, { color: colors.mutedForeground }]}>
           {isDelivery ? `Delivery fee ₹${order.deliveryFee} · ` : ""}{paymentLabel(order)}
         </Text>

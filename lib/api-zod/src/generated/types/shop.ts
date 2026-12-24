@@ -16,6 +16,7 @@ export interface Shop {
   openTime: string;
   closeTime: string;
   isOpen: boolean;
+  deliveryRadiusKm: number;
   categories: string[];
   image?: string | null;
   ownerName?: string | null;

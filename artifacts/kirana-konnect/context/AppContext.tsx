@@ -18,14 +18,17 @@ import {
   setExtraHeadersGetter,
   updateOrderStatus as apiUpdateOrderStatus,
   updateProduct as apiUpdateProduct,
+  updateShop as apiUpdateShop,
   type Order as ApiOrder,
   type Product as ApiProduct,
   type ProductInput,
   type ProductUpdate,
   type RegisterShopRequest,
+  type UpdateShopRequest,
   type Shop as ApiShop,
 } from "@workspace/api-client-react";
 
+import { distanceKm, formatDistance } from "@/utils/shopUtils";
 import { supabase } from "@/utils/supabase";
 
 export interface Product {
@@ -62,6 +65,8 @@ export interface Shop {
   categories: string[];
   image?: string;
   ownerName?: string;
+  /** Missing only when an older server sent the shop. */
+  deliveryRadiusKm?: number;
   /** Kilometres from the customer; set once their location is known. */
   distanceKm?: number;
 }
@@ -77,6 +82,8 @@ export interface Order {
   status: "pending" | "accepted" | "packed" | "out_for_delivery" | "delivered" | "rejected";
   mode: "pickup" | "delivery";
   address?: string;
+  /** Shop to delivery address; missing if the customer shared no location. */
+  distanceKm?: number;
   customerPhone?: string;
   paymentMethod: "cod" | "upi";
   placedAt: string;
@@ -101,6 +108,8 @@ interface AppContextType {
   /** "error" means nothing could be loaded; there is no offline catalog. */
   catalogStatus: CatalogStatus;
   reloadCatalog: () => Promise<void>;
+  /** Rereads the shops, e.g. whether they are open. Keeps the old list on failure. */
+  refreshShops: () => Promise<void>;
   refreshOrders: () => Promise<void>;
   /** True when the last orders request failed, so the list may be out of date. */
   ordersLoadFailed: boolean;
@@ -119,6 +128,7 @@ interface AppContextType {
   refreshInventory: (shopId: string) => Promise<void>;
   lookupMyShop: (phone: string) => Promise<Shop | null>;
   registerShop: (input: RegisterShopRequest) => Promise<Shop>;
+  updateShop: (shopId: string, changes: UpdateShopRequest) => Promise<void>;
   cartShopId: string | null;
   addToCart: (product: Product, opts?: { selectedWeight?: string; priceOverride?: number }) => void;
   replaceCart: (product: Product, opts?: { selectedWeight?: string; priceOverride?: number }) => void;
@@ -126,7 +136,10 @@ interface AppContextType {
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
   setDeliveryMode: (mode: "pickup" | "delivery") => void;
-  placeOrder: (address: string, paymentMethod: "cod" | "upi") => Promise<Order>;
+  placeOrder: (
+    address: { address: string; location?: LatLng } | null,
+    paymentMethod: "cod" | "upi",
+  ) => Promise<Order>;
   updateOrderStatus: (orderId: string, status: Order["status"]) => Promise<void>;
   cartTotal: number;
   cartCount: number;
@@ -176,27 +189,13 @@ export interface LatLng {
   lng: number;
 }
 
-function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLng = toRad(lng2 - lng1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
-  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-const formatDistance = (km: number) =>
-  km < 1 ? `${Math.max(50, Math.round((km * 1000) / 50) * 50)} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`;
-
 /**
  * Distance is measured from the customer's real location. Without it we
- * show no distance rather than a misleading one (the bundled demo shops
- * keep their sample values).
+ * show no distance rather than a misleading one.
  */
 function withDistance(shop: Shop, from: LatLng | null): Shop {
   if (!from) return shop;
-  const km = distanceKm(from.lat, from.lng, shop.lat, shop.lng);
+  const km = distanceKm(from, shop);
   return { ...shop, distanceKm: km, distance: formatDistance(km) };
 }
 
@@ -212,6 +211,7 @@ function apiShopToApp(s: ApiShop): Shop {
     openTime: s.openTime,
     closeTime: s.closeTime,
     isOpen: s.isOpen,
+    deliveryRadiusKm: s.deliveryRadiusKm,
     categories: s.categories,
     image: s.image ?? undefined,
     ownerName: s.ownerName ?? undefined,
@@ -283,6 +283,7 @@ function apiOrderToApp(o: ApiOrder): Order {
     status: o.status,
     mode: o.mode,
     address: o.address ?? undefined,
+    distanceKm: o.distanceKm ?? undefined,
     customerPhone: o.customerPhone,
     paymentMethod: o.paymentMethod,
     placedAt: typeof o.placedAt === "string" ? o.placedAt : new Date(o.placedAt).toISOString(),
@@ -331,14 +332,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     reloadCatalog();
   }, [reloadCatalog]);
 
-  // Coming back to the app is a good moment to retry a failed load.
+  const refreshShops = useCallback(async () => {
+    if (catalogStatus !== "ready") return;
+    try {
+      const latest = await apiListShops();
+      // A shop that is new here also needs its products.
+      if (latest.some((s) => !shopProducts[s.id])) await reloadCatalog();
+      else setShops(latest.map(apiShopToApp));
+    } catch {
+      // Keep what is on screen.
+    }
+  }, [catalogStatus, shopProducts, reloadCatalog]);
+
+  // Coming back to the app is a good moment to retry a failed load, or to see
+  // which shops have opened or closed since.
   useEffect(() => {
-    if (catalogStatus !== "error") return;
     const sub = AppState.addEventListener("change", (state) => {
-      if (state === "active") reloadCatalog();
+      if (state !== "active") return;
+      if (catalogStatus === "error") reloadCatalog();
+      else refreshShops();
     });
     return () => sub.remove();
-  }, [catalogStatus, reloadCatalog]);
+  }, [catalogStatus, reloadCatalog, refreshShops]);
 
   useEffect(() => {
     AsyncStorage.getItem("kk_cart").then((val) => {
@@ -516,6 +531,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return shop;
   }, []);
 
+  const updateShop = useCallback(async (shopId: string, changes: UpdateShopRequest) => {
+    const shop = apiShopToApp(await apiUpdateShop(shopId, changes));
+    setShops((prev) => prev.map((s) => (s.id === shop.id ? shop : s)));
+  }, []);
+
   const addToCart = useCallback(
     (product: Product, opts?: { selectedWeight?: string; priceOverride?: number }) => {
       setCart((prev) => {
@@ -576,7 +596,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const clearCart = useCallback(() => setCart([]), []);
 
   const placeOrder = useCallback(
-    async (address: string, paymentMethod: "cod" | "upi"): Promise<Order> => {
+    async (
+      address: { address: string; location?: LatLng } | null,
+      paymentMethod: "cod" | "upi",
+    ): Promise<Order> => {
       // The order goes to the shop the items came from, never to whichever
       // shop page was opened last.
       const cartShop = cart[0];
@@ -594,7 +617,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         shopId: cartShop.shopId,
         customerPhone: currentUser.phone,
         mode: deliveryMode,
-        ...(deliveryMode === "delivery" ? { address } : {}),
+        ...(deliveryMode === "delivery" && address
+          ? { address: address.address, deliveryLocation: address.location }
+          : {}),
         paymentMethod,
         items: cart.map((i) => ({
           productId: i.id,
@@ -662,6 +687,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setUserLocation,
         catalogStatus,
         reloadCatalog,
+        refreshShops,
         refreshOrders,
         ordersLoadFailed,
         refreshOrder,
@@ -679,6 +705,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         refreshInventory,
         lookupMyShop,
         registerShop,
+        updateShop,
         cartShopId,
         addToCart,
         replaceCart,

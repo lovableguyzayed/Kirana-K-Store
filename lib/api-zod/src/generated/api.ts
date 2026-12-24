@@ -41,6 +41,7 @@ export const ListShopsResponseItem = zod.object({
   openTime: zod.string(),
   closeTime: zod.string(),
   isOpen: zod.boolean(),
+  deliveryRadiusKm: zod.number(),
   categories: zod.array(zod.string()),
   image: zod.string().nullish(),
   ownerName: zod.string().nullish(),
@@ -105,6 +106,7 @@ export const GetMyShopResponse = zod.object({
   openTime: zod.string(),
   closeTime: zod.string(),
   isOpen: zod.boolean(),
+  deliveryRadiusKm: zod.number(),
   categories: zod.array(zod.string()),
   image: zod.string().nullish(),
   ownerName: zod.string().nullish(),
@@ -154,6 +156,42 @@ export const GetShopResponse = zod.object({
   openTime: zod.string(),
   closeTime: zod.string(),
   isOpen: zod.boolean(),
+  deliveryRadiusKm: zod.number(),
+  categories: zod.array(zod.string()),
+  image: zod.string().nullish(),
+  ownerName: zod.string().nullish(),
+});
+
+/**
+ * Opens or closes the shop, or changes its delivery area; owner only
+ * @summary Update a shop
+ */
+export const UpdateShopParams = zod.object({
+  shopId: zod.coerce.string(),
+});
+
+export const updateShopBodyDeliveryRadiusKmMax = 50;
+
+export const UpdateShopBody = zod.object({
+  isOpen: zod.boolean().optional(),
+  deliveryRadiusKm: zod
+    .number()
+    .min(1)
+    .max(updateShopBodyDeliveryRadiusKmMax)
+    .optional(),
+});
+
+export const UpdateShopResponse = zod.object({
+  id: zod.string(),
+  name: zod.string(),
+  address: zod.string(),
+  lat: zod.number(),
+  lng: zod.number(),
+  rating: zod.number(),
+  openTime: zod.string(),
+  closeTime: zod.string(),
+  isOpen: zod.boolean(),
+  deliveryRadiusKm: zod.number(),
   categories: zod.array(zod.string()),
   image: zod.string().nullish(),
   ownerName: zod.string().nullish(),
@@ -218,12 +256,30 @@ export const CreateProductBody = zod.object({
  * Creates an order; prices are computed server-side from the catalog
  * @summary Place an order
  */
+export const placeOrderBodyDeliveryLocationLatMin = -90;
+export const placeOrderBodyDeliveryLocationLatMax = 90;
+
+export const placeOrderBodyDeliveryLocationLngMin = -180;
+export const placeOrderBodyDeliveryLocationLngMax = 180;
 
 export const PlaceOrderBody = zod.object({
   shopId: zod.string(),
   customerPhone: zod.string(),
   mode: zod.enum(["pickup", "delivery"]),
   address: zod.string().optional(),
+  deliveryLocation: zod
+    .object({
+      lat: zod
+        .number()
+        .min(placeOrderBodyDeliveryLocationLatMin)
+        .max(placeOrderBodyDeliveryLocationLatMax),
+      lng: zod
+        .number()
+        .min(placeOrderBodyDeliveryLocationLngMin)
+        .max(placeOrderBodyDeliveryLocationLngMax),
+    })
+    .optional()
+    .describe("Where the address is, when the customer shared it"),
   paymentMethod: zod.enum(["cod", "upi"]),
   items: zod
     .array(
@@ -271,6 +327,7 @@ export const ListOrdersResponseItem = zod.object({
   ]),
   mode: zod.enum(["pickup", "delivery"]),
   address: zod.string().nullish(),
+  distanceKm: zod.number().nullish(),
   paymentMethod: zod.enum(["cod", "upi"]),
   placedAt: zod.coerce.date(),
 });
@@ -310,6 +367,7 @@ export const GetOrderResponse = zod.object({
   ]),
   mode: zod.enum(["pickup", "delivery"]),
   address: zod.string().nullish(),
+  distanceKm: zod.number().nullish(),
   paymentMethod: zod.enum(["cod", "upi"]),
   placedAt: zod.coerce.date(),
 });
@@ -360,6 +418,7 @@ export const UpdateOrderStatusResponse = zod.object({
   ]),
   mode: zod.enum(["pickup", "delivery"]),
   address: zod.string().nullish(),
+  distanceKm: zod.number().nullish(),
   paymentMethod: zod.enum(["cod", "upi"]),
   placedAt: zod.coerce.date(),
 });
@@ -399,6 +458,7 @@ export const ListShopOrdersResponseItem = zod.object({
   ]),
   mode: zod.enum(["pickup", "delivery"]),
   address: zod.string().nullish(),
+  distanceKm: zod.number().nullish(),
   paymentMethod: zod.enum(["cod", "upi"]),
   placedAt: zod.coerce.date(),
 });

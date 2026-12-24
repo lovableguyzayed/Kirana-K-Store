@@ -53,6 +53,9 @@ export const ordersTable = pgTable("orders", {
   status: text("status", { enum: ORDER_STATUSES }).notNull().default("pending"),
   mode: text("mode", { enum: ["pickup", "delivery"] }).notNull(),
   address: text("address"),
+  // Shop to delivery address. Null for pickup, and when the customer typed
+  // an address without sharing its location.
+  distanceKm: doublePrecision("distance_km"),
   paymentMethod: text("payment_method", { enum: ["cod", "upi"] }).notNull(),
   placedAt: timestamp("placed_at", { withTimezone: true })
     .notNull()

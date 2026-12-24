@@ -349,8 +349,9 @@ Before announcing the app publicly:
       Rate Limits) — tighten them there to control SMS spend.
 - [ ] **Input validation** — parse every request body with the Zod schemas
       from `@workspace/api-zod` (generated from `lib/api-spec/openapi.yaml`).
-- [ ] **Backups** — Supabase includes daily backups; enable Point-in-Time
-      Recovery (Pro plan) before real order data exists.
+- [ ] **Backups** — Supabase's Free plan has no automatic backups (Pro has
+      daily ones). Until then, export regularly and before every database
+      change: see [Back up before a database change](#back-up-before-a-database-change).
 - [ ] **Migrations** — switch from `drizzle-kit push` to versioned migrations.
 - [ ] **Error tracking** — add Sentry (`@sentry/node` on the server,
       `sentry-expo` in the app).
@@ -364,6 +365,47 @@ Before announcing the app publicly:
       COD needs no integration.
 - [ ] **Legal** — privacy policy + terms URLs (required by Play/App Store),
       and a support email.
+
+### Back up before a database change
+
+The server applies new migrations by itself when Render deploys, so do this
+**before** merging a change that has one.
+
+1. Supabase → **SQL Editor** → New query. Paste and Run (change the date):
+
+   ```sql
+   create schema backup_20261224;
+   create table backup_20261224.shops    as table public.shops;
+   create table backup_20261224.products as table public.products;
+   create table backup_20261224.orders   as table public.orders;
+
+   select (select count(*) from public.shops)    as shops,
+          (select count(*) from backup_20261224.shops)    as shops_backup,
+          (select count(*) from public.products) as products,
+          (select count(*) from backup_20261224.products) as products_backup,
+          (select count(*) from public.orders)   as orders,
+          (select count(*) from backup_20261224.orders)   as orders_backup;
+   ```
+
+   Each count must equal its backup count.
+
+2. That copy is inside the same database. For one that survives losing the
+   project, also open **Table Editor**, and for `shops`, `products` and
+   `orders` choose Export → CSV. The files contain customers' phone numbers
+   and addresses, so keep them private.
+
+To bring back rows that went missing, without touching the ones still there
+(same pattern for `products` and `orders`, shops first):
+
+```sql
+insert into public.shops
+  (id, name, address, lat, lng, rating, open_time, close_time, is_open,
+   categories, image, owner_phone, owner_name, created_at)
+select id, name, address, lat, lng, rating, open_time, close_time, is_open,
+       categories, image, owner_phone, owner_name, created_at
+from backup_20261224.shops
+on conflict (id) do nothing;
+```
 
 ---
 
