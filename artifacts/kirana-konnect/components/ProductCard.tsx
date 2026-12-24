@@ -8,6 +8,7 @@ import AddToCartModal from "@/components/AddToCartModal";
 import { getCategoryColor, getCategoryIcon } from "@/constants/categories";
 import { CartItem, Product, isWeightBased, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { formatRupees } from "@/utils/orderUtils";
 
 interface ProductCardProps {
   product: Product;
@@ -52,7 +53,9 @@ export default function ProductCard({ product, cartItem, shopOpen = true }: Prod
   const handleAdd = () => {
     if (!shopOpen) return;
     if (weightProduct) {
-      if (doCrossShopAdd(() => { replaceCart(product); setModalVisible(true); })) return;
+      // The modal replaces the cart once a weight is chosen; adding the item
+      // here would leave it in the cart without one if the modal is closed.
+      if (doCrossShopAdd(() => setModalVisible(true))) return;
       setModalVisible(true);
     } else {
       if (doCrossShopAdd(() => { replaceCart(product); haptic(); })) return;
@@ -98,7 +101,7 @@ export default function ProductCard({ product, cartItem, shopOpen = true }: Prod
                 : product.unit}
             </Text>
             <View style={styles.priceRow}>
-              <Text style={[styles.price, { color: colors.foreground }]}>₹{displayPrice}</Text>
+              <Text style={[styles.price, { color: colors.foreground }]}>{formatRupees(displayPrice)}</Text>
               {!cartItem && weightProduct && (
                 <Text style={[styles.perUnit, { color: colors.mutedForeground }]}>/{product.unit}</Text>
               )}

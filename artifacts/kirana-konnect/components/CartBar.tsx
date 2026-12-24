@@ -6,6 +6,7 @@ import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native
 
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { formatRupees } from "@/utils/orderUtils";
 
 export default function CartBar() {
   const colors = useColors();
@@ -29,7 +30,7 @@ export default function CartBar() {
       </View>
       <Text style={styles.label}>{cartCount} item{cartCount > 1 ? "s" : ""} added</Text>
       <View style={styles.right}>
-        <Text style={styles.total}>₹{cartTotal}</Text>
+        <Text style={styles.total}>{formatRupees(cartTotal)}</Text>
         <Feather name="chevron-right" size={18} color="#fff" />
       </View>
     </TouchableOpacity>

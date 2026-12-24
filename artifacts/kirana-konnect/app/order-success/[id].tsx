@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { shortOrderId } from "@/utils/orderUtils";
+import { formatRupees, shortOrderId } from "@/utils/orderUtils";
 
 export default function OrderSuccessScreen() {
   const colors = useColors();
@@ -145,7 +145,7 @@ export default function OrderSuccessScreen() {
                 {item.name}
               </Text>
               <Text style={[styles.itemPrice, { color: colors.foreground }]}>
-                ₹{item.price * item.quantity}
+                {formatRupees(item.price * item.quantity)}
               </Text>
             </View>
           ))}
@@ -155,7 +155,7 @@ export default function OrderSuccessScreen() {
           <View style={styles.totalRow}>
             <Text style={[styles.totalLabel, { color: colors.mutedForeground }]}>Total Payable</Text>
             <Text style={[styles.totalValue, { color: colors.primary }]}>
-              ₹{order.total + order.deliveryFee}
+              {formatRupees(order.total)}
             </Text>
           </View>
 

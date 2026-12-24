@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import OrdersStaleBanner from "@/components/OrdersStaleBanner";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { shortOrderId } from "@/utils/orderUtils";
+import { formatRupees, shortOrderId } from "@/utils/orderUtils";
 
 export default function ShopkeeperDashboard() {
   const colors = useColors();
@@ -48,7 +48,7 @@ export default function ShopkeeperDashboard() {
     () =>
       todaysOrders
         .filter((o) => o.status === "delivered" || o.status === "out_for_delivery")
-        .reduce((sum, o) => sum + o.total + o.deliveryFee, 0),
+        .reduce((sum, o) => sum + o.total, 0),
     [todaysOrders]
   );
 
@@ -75,7 +75,7 @@ export default function ShopkeeperDashboard() {
 
   const STAT_CARDS = [
     { label: "Today's Orders", value: todaysOrders.length.toString(), icon: "shopping-bag" as const, color: colors.primary },
-    { label: "Earnings Today", value: `₹${earnings}`, icon: "trending-up" as const, color: colors.success },
+    { label: "Earnings Today", value: formatRupees(earnings), icon: "trending-up" as const, color: colors.success },
     { label: "Pending", value: pendingOrders.length.toString(), icon: "clock" as const, color: colors.accent },
   ];
 
@@ -167,7 +167,7 @@ export default function ShopkeeperDashboard() {
                   </Text>
                 </View>
                 <View style={{ alignItems: "flex-end" }}>
-                  <Text style={[styles.orderTotal, { color: colors.foreground }]}>₹{order.total + order.deliveryFee}</Text>
+                  <Text style={[styles.orderTotal, { color: colors.foreground }]}>{formatRupees(order.total)}</Text>
                   <Text style={[styles.orderStatus, { color: order.status === "pending" ? colors.accent : colors.success }]}>
                     {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
                   </Text>

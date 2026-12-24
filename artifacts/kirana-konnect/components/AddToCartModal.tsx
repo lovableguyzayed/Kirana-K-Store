@@ -14,6 +14,7 @@ import {
 
 import { CartItem, Product, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { formatRupees } from "@/utils/orderUtils";
 
 interface Props {
   product: Product | null;
@@ -38,6 +39,11 @@ function toBaseKg(value: number, unit: WeightUnit): number {
   if (unit === "gm") return value / 1000;
   if (unit === "ml") return value / 1000;
   return value;
+}
+
+/** Same rounding as the server, which prices an item from its weight label. */
+function priceFor(baseQty: number, pricePerBase: number): number {
+  return Math.round(baseQty * pricePerBase * 100) / 100;
 }
 
 function fmtQty(value: number, unit: WeightUnit): string {
@@ -70,28 +76,32 @@ export default function AddToCartModal({ product, cartItem, visible, onClose }: 
   const [bigUnit, smallUnit] = getUnits(product.unit);
   const pPerKg = product.price;
 
-  const rawQty = parseFloat(qtyInput) || 0;
+  // Three decimals, the same as the label the order is priced from.
+  const rawQty = Math.round((parseFloat(qtyInput) || 0) * 1000) / 1000;
   const baseQty = toBaseKg(rawQty, unitSel);
-  const calcPrice = Math.round(baseQty * pPerKg * 100) / 100;
+  const calcPrice = priceFor(baseQty, pPerKg);
 
   const rawPrice = parseFloat(priceInput) || 0;
-  const calcBaseQty = rawPrice > 0 ? rawPrice / pPerKg : 0;
+  // Weighed to the nearest gram, so ₹20 of a ₹45/kg item is 444 gm = ₹19.98.
+  // Show that amount here too, or the cart and the order would disagree.
+  const calcBaseQty = rawPrice > 0 ? Math.round((rawPrice / pPerKg) * 1000) / 1000 : 0;
+  const weighedPrice = priceFor(calcBaseQty, pPerKg);
   const calcQtyDisplay = calcBaseQty >= 1
-    ? fmtQty(parseFloat(calcBaseQty.toFixed(3)), bigUnit)
+    ? fmtQty(calcBaseQty, bigUnit)
     : fmtQty(Math.round(calcBaseQty * 1000), smallUnit);
 
   const summaryQty = method === "quantity"
     ? (rawQty > 0 ? fmtQty(rawQty, unitSel) : "—")
-    : (rawPrice > 0 ? calcQtyDisplay : "—");
+    : (calcBaseQty > 0 ? calcQtyDisplay : "—");
 
   const summaryPrice = method === "quantity"
-    ? (rawQty > 0 ? `₹${calcPrice}` : "—")
-    : (rawPrice > 0 ? `₹${rawPrice}` : "—");
+    ? (rawQty > 0 ? formatRupees(calcPrice) : "—")
+    : (calcBaseQty > 0 ? formatRupees(weighedPrice) : "—");
 
-  const canAdd = method === "quantity" ? rawQty > 0 : rawPrice > 0;
+  const canAdd = method === "quantity" ? rawQty > 0 : calcBaseQty > 0;
 
   const selectedWeight = method === "quantity" ? fmtQty(rawQty, unitSel) : calcQtyDisplay;
-  const priceOverride = method === "quantity" ? calcPrice : rawPrice;
+  const priceOverride = method === "quantity" ? calcPrice : weighedPrice;
 
   function handleAdd() {
     if (!canAdd || !product) return;

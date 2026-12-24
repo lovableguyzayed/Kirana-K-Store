@@ -20,3 +20,9 @@ export function formatItemQuantity(
   }
   return `${item.quantity} ${item.unit}`;
 }
+
+/** "₹60" or "₹127.50". Rounds away float noise such as 99.89999999999999. */
+export function formatRupees(amount: number): string {
+  const paise = Math.round(amount * 100);
+  return `₹${paise % 100 === 0 ? paise / 100 : (paise / 100).toFixed(2)}`;
+}

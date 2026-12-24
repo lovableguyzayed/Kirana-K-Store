@@ -16,6 +16,7 @@ import AddToCartModal from "@/components/AddToCartModal";
 import { getCategoryColor, getCategoryIcon } from "@/constants/categories";
 import { isWeightBased, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { formatRupees } from "@/utils/orderUtils";
 
 const MOCK_REVIEWS = [
   { name: "Priya S.", rating: 5, comment: "Fresh and good quality! Always delivered quickly." },
@@ -256,7 +257,7 @@ export default function ProductDetailScreen() {
               <View>
                 <Text style={[styles.totalLabel, { color: colors.mutedForeground }]}>In Cart</Text>
                 <Text style={[styles.cartItemInfo, { color: colors.foreground }]}>
-                  {cartItem?.selectedWeight || `${cartItem?.quantity} ${product.unit}`} · ₹{cartItem?.price ?? product.price}
+                  {cartItem?.selectedWeight || `${cartItem?.quantity} ${product.unit}`} · {formatRupees(cartItem?.price ?? product.price)}
                 </Text>
               </View>
               <TouchableOpacity
@@ -289,7 +290,7 @@ export default function ProductDetailScreen() {
           <>
             <View>
               <Text style={[styles.totalLabel, { color: colors.mutedForeground }]}>Total Price</Text>
-              <Text style={[styles.totalPrice, { color: colors.foreground }]}>₹{product.price * displayQty}</Text>
+              <Text style={[styles.totalPrice, { color: colors.foreground }]}>{formatRupees(product.price * displayQty)}</Text>
             </View>
             {isInCart ? (
               <View style={[styles.inCartControls, { borderColor: colors.primary }]}>
