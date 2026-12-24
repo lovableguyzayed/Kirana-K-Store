@@ -4,10 +4,11 @@ import React, { useState } from "react";
 import { Alert, Platform, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import OrdersStaleBanner from "@/components/OrdersStaleBanner";
 import EmptyState from "@/components/ui/EmptyState";
 import { Order, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { formatRupees, shortOrderId } from "@/utils/orderUtils";
+import { formatRupees, paymentLabel, shortOrderId } from "@/utils/orderUtils";
 
 const STATUS_COLORS: Record<Order["status"], string> = {
   pending: "#FF9800",
@@ -30,12 +31,12 @@ const STATUS_LABELS: Record<Order["status"], string> = {
 export default function OrdersScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { orders, cart, addToCart, clearCart } = useApp();
+  const { orders, cart, addToCart, clearCart, refreshOrders } = useApp();
   const [refreshing, setRefreshing] = useState(false);
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
 
-  const onRefresh = () => { setRefreshing(true); setTimeout(() => setRefreshing(false), 800); };
+  const onRefresh = async () => { setRefreshing(true); await refreshOrders(); setRefreshing(false); };
 
   const handleReorder = (order: Order) => {
     const doReorder = () => {
@@ -62,6 +63,10 @@ export default function OrdersScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { paddingTop: topPad + 16 }]}>
         <Text style={[styles.title, { color: colors.foreground }]}>My Orders</Text>
+      </View>
+
+      <View style={styles.staleBanner}>
+        <OrdersStaleBanner />
       </View>
 
       {orders.length === 0 ? (
@@ -116,7 +121,7 @@ export default function OrdersScreen() {
                     {formatRupees(order.total)}
                   </Text>
                   <Text style={[styles.mode, { color: colors.mutedForeground }]}>
-                    {order.mode === "delivery" ? "Home Delivery" : "Pickup"} · {order.paymentMethod.toUpperCase()}
+                    {paymentLabel(order)}
                   </Text>
                 </View>
                 <TouchableOpacity
@@ -160,6 +165,7 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     fontFamily: "Inter_700Bold",
   },
+  staleBanner: { paddingHorizontal: 16 },
   empty: {
     flex: 1,
     alignItems: "center",

@@ -26,3 +26,9 @@ export function formatRupees(amount: number): string {
   const paise = Math.round(amount * 100);
   return `₹${paise % 100 === 0 ? paise / 100 : (paise / 100).toFixed(2)}`;
 }
+
+/** How the shop gets paid. Nothing is ever charged inside the app. */
+export function paymentLabel(order: { mode: "pickup" | "delivery"; paymentMethod: "cod" | "upi" }): string {
+  const method = order.paymentMethod === "cod" ? "Cash" : "UPI";
+  return order.mode === "delivery" ? `${method} on delivery` : `${method} at the shop`;
+}

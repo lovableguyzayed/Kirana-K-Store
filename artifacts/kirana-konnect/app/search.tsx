@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import CatalogStatus from "@/components/CatalogStatus";
 import { CATEGORY_ICONS, getCategoryColor } from "@/constants/categories";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
@@ -22,7 +23,7 @@ const CATEGORY_FILTERS = ["All", ...Object.keys(CATEGORY_ICONS)];
 export default function SearchScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { shopProducts, shops } = useApp();
+  const { shopProducts, shops, catalogStatus } = useApp();
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
   const inputRef = useRef<TextInput>(null);
@@ -135,7 +136,9 @@ export default function SearchScreen() {
         })}
       </ScrollView>
 
-      {!query.trim() ? (
+      {catalogStatus !== "ready" ? (
+        <CatalogStatus />
+      ) : !query.trim() ? (
         <View style={styles.emptySearch}>
           <Feather name="search" size={40} color={colors.mutedForeground} />
           <Text style={[styles.emptyTitle, { color: colors.foreground }]}>Search Products</Text>

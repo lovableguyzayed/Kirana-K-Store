@@ -35,10 +35,10 @@ const SLIDES = [
     accent: "#E65100",
   },
   {
-    emoji: "🛵",
-    title: "Track in Real Time",
+    emoji: "📦",
+    title: "Follow Your Order",
     subtitle:
-      "Watch your delivery rider head towards you on a live map. Get notified at every step of your order.",
+      "See when the shop accepts your order, packs it and sends it to you.",
     bg: "#E3F2FD",
     accent: "#1565C0",
   },

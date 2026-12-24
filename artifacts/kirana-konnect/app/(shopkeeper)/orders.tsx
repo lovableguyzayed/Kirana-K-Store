@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import OrdersStaleBanner from "@/components/OrdersStaleBanner";
 import { Order, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { formatItemQuantity, formatRupees, shortOrderId } from "@/utils/orderUtils";
+import { formatItemQuantity, formatRupees, paymentLabel, shortOrderId } from "@/utils/orderUtils";
 
 /**
  * Everything needed to pack and deliver an order. Shown on new and active
@@ -46,7 +46,7 @@ function OrderDetails({ order }: { order: Order }) {
           </Text>
         </View>
         <Text style={[styles.modeText, { color: colors.mutedForeground }]}>
-          {isDelivery ? `Delivery · ₹${order.deliveryFee}` : "Pickup"} · {order.paymentMethod.toUpperCase()}
+          {isDelivery ? `Delivery fee ₹${order.deliveryFee} · ` : ""}{paymentLabel(order)}
         </Text>
         {phone ? (
           <TouchableOpacity

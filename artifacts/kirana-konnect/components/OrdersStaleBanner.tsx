@@ -5,7 +5,7 @@ import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "rea
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 
-/** Tells a shopkeeper that orders could not be loaded, instead of showing none. */
+/** Says that orders could not be loaded, instead of showing none. */
 export default function OrdersStaleBanner() {
   const colors = useColors();
   const { ordersLoadFailed, refreshOrders } = useApp();
@@ -26,7 +26,7 @@ export default function OrdersStaleBanner() {
     >
       <Feather name="wifi-off" size={18} color={colors.destructive} />
       <Text style={[styles.text, { color: colors.foreground }]}>
-        Orders could not be loaded. New orders may be missing.
+        Orders could not be loaded. This list may be out of date.
       </Text>
       <TouchableOpacity
         style={[styles.btn, { backgroundColor: colors.destructive }]}

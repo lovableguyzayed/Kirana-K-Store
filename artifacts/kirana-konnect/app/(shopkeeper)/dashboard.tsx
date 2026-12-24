@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import OrdersStaleBanner from "@/components/OrdersStaleBanner";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { formatRupees, shortOrderId } from "@/utils/orderUtils";
+import { formatRupees, paymentLabel, shortOrderId } from "@/utils/orderUtils";
 
 export default function ShopkeeperDashboard() {
   const colors = useColors();
@@ -163,7 +163,7 @@ export default function ShopkeeperDashboard() {
                 <View>
                   <Text style={[styles.orderId, { color: colors.foreground }]}>#{shortOrderId(order.id)}</Text>
                   <Text style={[styles.orderItems, { color: colors.mutedForeground }]}>
-                    {order.items.length} item{order.items.length > 1 ? "s" : ""} · {order.paymentMethod.toUpperCase()}
+                    {order.items.length} item{order.items.length > 1 ? "s" : ""} · {paymentLabel(order)}
                   </Text>
                 </View>
                 <View style={{ alignItems: "flex-end" }}>

@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   Dimensions,
   PanResponder,
@@ -28,7 +29,7 @@ const SHEET_EXPANDED = SCREEN_H * 0.65;
 export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { cartCount, shops } = useApp();
+  const { cartCount, shops, catalogStatus, reloadCatalog } = useApp();
   const [activeFilter, setActiveFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedPin, setSelectedPin] = useState<Shop | null>(null);
@@ -85,6 +86,17 @@ export default function HomeScreen() {
     }
     return 0;
   });
+
+  const [listTitle, listSubtitle] =
+    catalogStatus === "loading"
+      ? ["Loading shops…", "This can take up to a minute"]
+      : catalogStatus === "error"
+        ? ["Shops could not be loaded", "Check your internet and try again"]
+        : shops.length === 0
+          ? ["No shops here yet", "New shops will appear here"]
+          : filteredShops.length === 0
+            ? ["No shops found", "Try another filter"]
+            : ["Nearby Shops", `${filteredShops.length} shop${filteredShops.length > 1 ? "s" : ""} · tap to see products`];
 
   const handleShopPress = (shop: Shop) => {
     setSelectedPin(shop);
@@ -193,21 +205,35 @@ export default function HomeScreen() {
         <View style={styles.dragArea} {...panResponder.panHandlers}>
           <View style={[styles.handle, { backgroundColor: colors.border }]} />
           <View style={styles.sheetHeader}>
-            <View>
-              <Text style={[styles.sheetTitle, { color: colors.foreground }]}>Nearby Shops</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.sheetTitle, { color: colors.foreground }]}>{listTitle}</Text>
               <Text style={[styles.sheetSub, { color: colors.mutedForeground }]}>
-                {filteredShops.length} shops · tap to see products
+                {listSubtitle}
               </Text>
             </View>
-            <TouchableOpacity
-              style={[styles.expandBtn, { backgroundColor: colors.primary + "18", borderColor: colors.primary + "40" }]}
-              onPress={() => snapTo(isExpanded ? SHEET_COLLAPSED : SHEET_EXPANDED)}
-              accessibilityLabel={isExpanded ? "Collapse shop list" : "Expand shop list"}
-              accessibilityRole="button"
-            >
-              <Feather name={isExpanded ? "chevron-down" : "chevron-up"} size={16} color={colors.primary} />
-              <Text style={[styles.expandText, { color: colors.primary }]}>{isExpanded ? "Less" : "More"}</Text>
-            </TouchableOpacity>
+            {catalogStatus === "loading" ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : catalogStatus === "error" ? (
+              <TouchableOpacity
+                style={[styles.expandBtn, { backgroundColor: colors.primary, borderColor: colors.primary }]}
+                onPress={reloadCatalog}
+                accessibilityLabel="Try loading shops again"
+                accessibilityRole="button"
+              >
+                <Feather name="refresh-cw" size={14} color="#fff" />
+                <Text style={[styles.expandText, { color: "#fff" }]}>Try again</Text>
+              </TouchableOpacity>
+            ) : filteredShops.length > 0 ? (
+              <TouchableOpacity
+                style={[styles.expandBtn, { backgroundColor: colors.primary + "18", borderColor: colors.primary + "40" }]}
+                onPress={() => snapTo(isExpanded ? SHEET_COLLAPSED : SHEET_EXPANDED)}
+                accessibilityLabel={isExpanded ? "Collapse shop list" : "Expand shop list"}
+                accessibilityRole="button"
+              >
+                <Feather name={isExpanded ? "chevron-down" : "chevron-up"} size={16} color={colors.primary} />
+                <Text style={[styles.expandText, { color: colors.primary }]}>{isExpanded ? "Less" : "More"}</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         </View>
 

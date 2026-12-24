@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { formatRupees, shortOrderId } from "@/utils/orderUtils";
+import { formatRupees, paymentLabel, shortOrderId } from "@/utils/orderUtils";
 
 export default function OrderSuccessScreen() {
   const colors = useColors();
@@ -104,7 +104,7 @@ export default function OrderSuccessScreen() {
 
           <Text style={[styles.heroTitle, { color: colors.foreground }]}>Order Placed!</Text>
           <Text style={[styles.heroSub, { color: colors.mutedForeground }]}>
-            Your order has been sent to {order.shopName}. You'll get an update shortly.
+            Your order has been sent to {order.shopName}.
           </Text>
         </Animated.View>
 
@@ -163,7 +163,7 @@ export default function OrderSuccessScreen() {
             <View style={styles.metaItem}>
               <Feather name="credit-card" size={13} color={colors.mutedForeground} />
               <Text style={[styles.metaText, { color: colors.mutedForeground }]}>
-                {order.paymentMethod === "cod" ? "Cash on Delivery" : "UPI"}
+                {paymentLabel(order)}
               </Text>
             </View>
             {order.mode === "delivery" && order.address ? (
@@ -178,11 +178,11 @@ export default function OrderSuccessScreen() {
         </Animated.View>
 
         <Animated.View style={[styles.etaCard, { backgroundColor: colors.primary + "10", borderColor: colors.primary + "30", opacity: fadeAnim }]}>
-          <Feather name="clock" size={18} color={colors.primary} />
+          <Feather name="info" size={18} color={colors.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.etaTitle, { color: colors.foreground }]}>Estimated Time</Text>
+            <Text style={[styles.etaTitle, { color: colors.foreground }]}>What happens next</Text>
             <Text style={[styles.etaSub, { color: colors.mutedForeground }]}>
-              {order.mode === "delivery" ? "20–35 minutes" : "Ready in 15–20 minutes for pickup"}
+              The shop will accept your order and pack it. Open Track Order to see when it is {order.mode === "delivery" ? "on the way" : "ready"}.
             </Text>
           </View>
         </Animated.View>

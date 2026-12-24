@@ -1,6 +1,6 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
   Alert,
   Platform,
@@ -12,18 +12,29 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import AddressForm from "@/components/AddressForm";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-
-const SAVED_ADDRESSES = [
-  { id: "a1", label: "Home", address: "Block A, Sector 5, Near Park", icon: "home" },
-  { id: "a2", label: "Work", address: "Plot 14, Industrial Area, Phase 2", icon: "briefcase" },
-];
+import { SavedAddress, addressIcon, useSavedAddresses } from "@/hooks/useSavedAddresses";
 
 export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { currentUser, setCurrentUser } = useApp();
+  const { addresses, saveAddress, removeAddress } = useSavedAddresses();
+  /** Id of the address being edited, or "new". */
+  const [editing, setEditing] = useState<string | null>(null);
+
+  const confirmRemove = (addr: SavedAddress) => {
+    if (Platform.OS === "web") {
+      if (window.confirm(`Delete this address?\n${addr.address}`)) removeAddress(addr.id);
+      return;
+    }
+    Alert.alert("Delete this address?", addr.address, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => removeAddress(addr.id) },
+    ]);
+  };
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 0);
@@ -72,37 +83,69 @@ export default function ProfileScreen() {
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Saved Addresses</Text>
-          {SAVED_ADDRESSES.map((addr, idx) => (
-            <View key={addr.id}>
-              {idx > 0 && <View style={[styles.divider, { backgroundColor: colors.border }]} />}
-              <View style={styles.addressRow}>
-                <View style={[styles.addressIcon, { backgroundColor: colors.muted }]}>
-                  <Feather name={addr.icon as any} size={16} color={colors.primary} />
+          {addresses.map((addr, idx) =>
+            editing === addr.id ? (
+              <AddressForm
+                key={addr.id}
+                initial={addr}
+                submitLabel="Save"
+                onSubmit={(fields) => {
+                  saveAddress(fields, addr.id);
+                  setEditing(null);
+                }}
+                onCancel={() => setEditing(null)}
+              />
+            ) : (
+              <View key={addr.id}>
+                {idx > 0 && <View style={[styles.divider, { backgroundColor: colors.border }]} />}
+                <View style={styles.addressRow}>
+                  <View style={[styles.addressIcon, { backgroundColor: colors.muted }]}>
+                    <Feather name={addressIcon(addr.label)} size={16} color={colors.primary} />
+                  </View>
+                  <View style={styles.addressInfo}>
+                    <Text style={[styles.addressLabel, { color: colors.foreground }]}>{addr.label}</Text>
+                    <Text style={[styles.addressText, { color: colors.mutedForeground }]}>{addr.address}</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.addressAction}
+                    onPress={() => setEditing(addr.id)}
+                    accessibilityLabel={`Edit ${addr.label} address`}
+                    accessibilityRole="button"
+                  >
+                    <Feather name="edit-2" size={17} color={colors.mutedForeground} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.addressAction}
+                    onPress={() => confirmRemove(addr)}
+                    accessibilityLabel={`Delete ${addr.label} address`}
+                    accessibilityRole="button"
+                  >
+                    <Feather name="trash-2" size={17} color={colors.destructive} />
+                  </TouchableOpacity>
                 </View>
-                <View style={styles.addressInfo}>
-                  <Text style={[styles.addressLabel, { color: colors.foreground }]}>{addr.label}</Text>
-                  <Text style={[styles.addressText, { color: colors.mutedForeground }]} numberOfLines={1}>
-                    {addr.address}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityLabel={`Edit ${addr.label} address`}
-                  accessibilityRole="button"
-                >
-                  <Feather name="edit-2" size={15} color={colors.mutedForeground} />
-                </TouchableOpacity>
               </View>
-            </View>
-          ))}
-          <TouchableOpacity
-            style={[styles.addAddressBtn, { borderColor: colors.primary, borderStyle: "dashed" }]}
-            accessibilityLabel="Add new address"
-            accessibilityRole="button"
-          >
-            <Feather name="plus" size={15} color={colors.primary} />
-            <Text style={[styles.addAddressText, { color: colors.primary }]}>Add New Address</Text>
-          </TouchableOpacity>
+            ),
+          )}
+          {editing === "new" ? (
+            <AddressForm
+              submitLabel="Save"
+              onSubmit={(fields) => {
+                saveAddress(fields);
+                setEditing(null);
+              }}
+              onCancel={() => setEditing(null)}
+            />
+          ) : (
+            <TouchableOpacity
+              style={[styles.addAddressBtn, { borderColor: colors.primary, borderStyle: "dashed" }]}
+              onPress={() => setEditing("new")}
+              accessibilityLabel="Add new address"
+              accessibilityRole="button"
+            >
+              <Feather name="plus" size={15} color={colors.primary} />
+              <Text style={[styles.addAddressText, { color: colors.primary }]}>Add New Address</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -221,6 +264,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   divider: { height: 1, marginVertical: 10 },
+  addressAction: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   addressRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   addressIcon: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   addressInfo: { flex: 1 },

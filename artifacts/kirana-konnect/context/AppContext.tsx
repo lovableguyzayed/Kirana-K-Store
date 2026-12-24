@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { AppState } from "react-native";
 
 import {
   ApiError,
@@ -89,13 +90,17 @@ export interface AppUser {
   ownerName?: string;
 }
 
+export type CatalogStatus = "loading" | "ready" | "error";
+
 interface AppContextType {
   cart: CartItem[];
   orders: Order[];
   shops: Shop[];
   userLocation: LatLng | null;
   setUserLocation: (loc: LatLng | null) => void;
-  isLive: boolean;
+  /** "error" means nothing could be loaded; there is no offline catalog. */
+  catalogStatus: CatalogStatus;
+  reloadCatalog: () => Promise<void>;
   refreshOrders: () => Promise<void>;
   /** True when the last orders request failed, so the list may be out of date. */
   ordersLoadFailed: boolean;
@@ -129,185 +134,6 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | null>(null);
 
-const MOCK_SHOPS: Shop[] = [
-  {
-    id: "s1",
-    name: "Gupta Kirana",
-    address: "12, MG Road, Near Bus Stand",
-    lat: 28.6139,
-    lng: 77.209,
-    rating: 4.5,
-    distance: "0.5 km",
-    openTime: "07:00",
-    closeTime: "22:00",
-    isOpen: true,
-    categories: ["Dairy", "Grocery", "Snacks", "Beverages"],
-    image: undefined,
-  },
-  {
-    id: "s2",
-    name: "Sharma Store",
-    address: "45, Lajpat Nagar",
-    lat: 28.6169,
-    lng: 77.212,
-    rating: 4.2,
-    distance: "1.2 km",
-    openTime: "08:00",
-    closeTime: "21:00",
-    isOpen: true,
-    categories: ["Grocery", "Snacks", "Bakery"],
-    image: undefined,
-  },
-  {
-    id: "s3",
-    name: "Mohan Kirana",
-    address: "7, Defence Colony Market",
-    lat: 28.611,
-    lng: 77.222,
-    rating: 4.0,
-    distance: "1.8 km",
-    openTime: "06:30",
-    closeTime: "23:00",
-    isOpen: false,
-    categories: ["Dairy", "Grocery", "Vegetables"],
-    image: undefined,
-  },
-  {
-    id: "s4",
-    name: "Patel General",
-    address: "23, Sector 14",
-    lat: 28.6098,
-    lng: 77.2035,
-    rating: 4.7,
-    distance: "2.3 km",
-    openTime: "07:30",
-    closeTime: "22:30",
-    isOpen: true,
-    categories: ["Grocery", "Dairy", "Snacks", "Stationery"],
-    image: undefined,
-  },
-];
-
-export const SHOPS = MOCK_SHOPS;
-
-const MOCK_PRODUCTS: Record<string, Product[]> = {
-  s1: [
-    {
-      id: "p1", name: "Amul Milk 500ml", price: 25, unit: "packet",
-      shopId: "s1", shopName: "Gupta Kirana", category: "Dairy", stock: 50,
-      description: "Fresh pasteurized toned milk by Amul. Rich in calcium and protein. Ideal for tea, coffee, and daily consumption. Keep refrigerated after opening.",
-    },
-    {
-      id: "p2", name: "Fortune Basmati Rice 5kg", price: 350, unit: "bag",
-      shopId: "s1", shopName: "Gupta Kirana", category: "Grocery", stock: 20,
-      description: "Premium aged basmati rice with extra-long grains and a distinctive aroma. Perfect for biryanis, pulaos, and everyday cooking. Each grain cooks to a light and fluffy texture.",
-    },
-    {
-      id: "p3", name: "Aashirvaad Atta 5kg", price: 260, unit: "bag",
-      shopId: "s1", shopName: "Gupta Kirana", category: "Grocery", stock: 15,
-      description: "Made from whole wheat grain, Aashirvaad Atta gives you soft, delicious rotis every time. Contains natural wheat bran and germ for better nutrition.",
-    },
-    {
-      id: "p4", name: "Britannia Bread", price: 40, unit: "pack",
-      shopId: "s1", shopName: "Gupta Kirana", category: "Bakery", stock: 10,
-      description: "Soft and fresh white bread loaf by Britannia. Made with enriched wheat flour, ideal for sandwiches and toast. No artificial preservatives.",
-    },
-    {
-      id: "p5", name: "Parle-G Biscuits", price: 10, unit: "pack",
-      shopId: "s1", shopName: "Gupta Kirana", category: "Snacks", stock: 100,
-      description: "India's most loved glucose biscuit. Crispy, light, and mildly sweet. Great with chai or as a quick snack for kids and adults alike.",
-    },
-    {
-      id: "p6", name: "Tata Tea Gold 250g", price: 120, unit: "box",
-      shopId: "s1", shopName: "Gupta Kirana", category: "Beverages", stock: 30,
-      description: "Tata Tea Gold is a blend of whole leaf tea from the finest gardens. Brews a strong, flavourful cup every morning. 250g pack — 100+ cups.",
-    },
-    {
-      id: "p7", name: "Maggi Noodles 2-min", price: 14, unit: "pack",
-      shopId: "s1", shopName: "Gupta Kirana", category: "Snacks", stock: 80,
-      description: "Quick, easy, and delicious — Maggi 2-Minute Noodles have been a beloved snack in Indian homes for decades. Ready in just 2 minutes.",
-    },
-    {
-      id: "p8", name: "Surf Excel Matic 2kg", price: 310, unit: "box",
-      shopId: "s1", shopName: "Gupta Kirana", category: "Grocery", stock: 8,
-      description: "Surf Excel Matic is specially designed for fully automatic washing machines. Gives brilliant clean in cold water with tough stain removal.",
-    },
-  ],
-  s2: [
-    {
-      id: "p9", name: "Mother Dairy Curd 400g", price: 40, unit: "cup",
-      shopId: "s2", shopName: "Sharma Store", category: "Dairy", stock: 25,
-      description: "Thick, creamy and fresh set curd by Mother Dairy. Made from pasteurized milk, it is naturally probiotic and great for digestion. Perfect with meals.",
-    },
-    {
-      id: "p10", name: "Lay's Classic Chips", price: 20, unit: "pack",
-      shopId: "s2", shopName: "Sharma Store", category: "Snacks", stock: 60,
-      description: "Light and crispy potato chips with just the right amount of salt. Lay's Classic is the go-to snack for parties, evenings, or anytime cravings.",
-    },
-    {
-      id: "p11", name: "Hide & Seek Biscuits", price: 30, unit: "pack",
-      shopId: "s2", shopName: "Sharma Store", category: "Snacks", stock: 40,
-      description: "Hide & Seek chocolate chip cookies by Parle — a premium cookie loaded with real chocolate chips. Crispy on the outside, soft on the inside.",
-    },
-    {
-      id: "p12", name: "Bread (Whole Wheat)", price: 45, unit: "loaf",
-      shopId: "s2", shopName: "Sharma Store", category: "Bakery", stock: 12,
-      description: "Freshly baked whole wheat bread loaf with natural grain goodness. Higher in fibre, great for sandwiches, toast, or healthy snacking.",
-    },
-  ],
-  s3: [
-    {
-      id: "p13", name: "Tomatoes", price: 30, unit: "kg",
-      shopId: "s3", shopName: "Mohan Kirana", category: "Vegetables", stock: 30,
-      isWeightBased: true,
-      description: "Fresh, ripe tomatoes sourced daily from local farms. Rich in vitamins C and K, great for curries, salads, and cooking. Buy by weight.",
-    },
-    {
-      id: "p14", name: "Onions", price: 25, unit: "kg",
-      shopId: "s3", shopName: "Mohan Kirana", category: "Vegetables", stock: 40,
-      isWeightBased: true,
-      description: "Farm-fresh onions, a staple in every Indian kitchen. Used in curries, biryanis, and chutneys. Bought fresh daily. Price per kg.",
-    },
-    {
-      id: "p15", name: "Amul Butter 100g", price: 52, unit: "pack",
-      shopId: "s3", shopName: "Mohan Kirana", category: "Dairy", stock: 20,
-      description: "Amul pasteurized butter in a 100g pack. Made from fresh cream, rich in taste. Perfect for spreading on toast, cooking, and baking.",
-    },
-  ],
-  s4: [
-    {
-      id: "p16", name: "Nestle Munch", price: 10, unit: "bar",
-      shopId: "s4", shopName: "Patel General", category: "Snacks", stock: 50,
-      description: "Nestle Munch — a crispy wafer chocolate bar coated with delicious milk chocolate. Light, crunchy, and irresistibly tasty. Great for a quick treat.",
-    },
-    {
-      id: "p17", name: "Amul Cheese Slices", price: 85, unit: "pack",
-      shopId: "s4", shopName: "Patel General", category: "Dairy", stock: 15,
-      description: "Amul processed cheese slices — smooth, creamy, and easy to use. Perfect for sandwiches, burgers, and omelettes. Pack of 10 slices.",
-    },
-    {
-      id: "p18", name: "Cadbury Dairy Milk", price: 40, unit: "bar",
-      shopId: "s4", shopName: "Patel General", category: "Snacks", stock: 30,
-      description: "India's favourite chocolate — Cadbury Dairy Milk. Made with the finest cocoa and milk, it melts in your mouth. Perfect for gifting or indulging.",
-    },
-    {
-      id: "p19", name: "Colgate MaxFresh 150g", price: 65, unit: "tube",
-      shopId: "s4", shopName: "Patel General", category: "Grocery", stock: 20,
-      description: "Colgate MaxFresh toothpaste with cooling crystals and spearmint gel. Fights cavities, whitens teeth, and leaves a long-lasting fresh breath all day.",
-    },
-  ],
-};
-
-export const getProductsByShop = (shopId: string) => MOCK_PRODUCTS[shopId] || [];
-
-export const getProductById = (productId: string): Product | undefined => {
-  for (const products of Object.values(MOCK_PRODUCTS)) {
-    const found = products.find((p) => p.id === productId);
-    if (found) return found;
-  }
-  return undefined;
-};
-
 export const isWeightBased = (product: Product): boolean =>
   product.isWeightBased === true || ["kg", "g", "gram", "litre", "liter", "ml"].includes(product.unit.toLowerCase());
 
@@ -337,54 +163,8 @@ export const getWeightOptions = (unit: string): WeightOption[] => {
   return [];
 };
 
-const MOCK_ORDERS: Order[] = [
-  {
-    id: "o003",
-    shopId: "s3",
-    shopName: "Mohan Kirana",
-    items: [
-      { id: "p3", name: "Britannia Bread", price: 40, unit: "loaf", shopId: "s3", shopName: "Mohan Kirana", category: "Bakery", stock: 20, quantity: 1 },
-      { id: "p4", name: "Tata Salt 1kg", price: 22, unit: "kg", shopId: "s3", shopName: "Mohan Kirana", category: "Staples", stock: 80, quantity: 2 },
-    ],
-    total: 99,
-    deliveryFee: 15,
-    status: "out_for_delivery",
-    mode: "delivery",
-    address: "Home - Block A, Sector 5",
-    paymentMethod: "cod",
-    placedAt: "2026-04-11T13:10:00Z",
-  },
-  {
-    id: "o001",
-    shopId: "s1",
-    shopName: "Gupta Kirana",
-    items: [
-      { id: "p1", name: "Amul Milk 500ml", price: 25, unit: "packet", shopId: "s1", shopName: "Gupta Kirana", category: "Dairy", stock: 50, quantity: 2 },
-      { id: "p5", name: "Parle-G Biscuits", price: 10, unit: "pack", shopId: "s1", shopName: "Gupta Kirana", category: "Snacks", stock: 100, quantity: 3 },
-    ],
-    total: 100,
-    deliveryFee: 20,
-    status: "delivered",
-    mode: "delivery",
-    address: "Home - Block A, Sector 5",
-    paymentMethod: "cod",
-    placedAt: "2026-04-10T14:32:00Z",
-  },
-  {
-    id: "o002",
-    shopId: "s2",
-    shopName: "Sharma Store",
-    items: [
-      { id: "p10", name: "Lay's Classic Chips", price: 20, unit: "pack", shopId: "s2", shopName: "Sharma Store", category: "Snacks", stock: 60, quantity: 2 },
-    ],
-    total: 40,
-    deliveryFee: 0,
-    status: "delivered",
-    mode: "pickup",
-    paymentMethod: "upi",
-    placedAt: "2026-04-09T10:00:00Z",
-  },
-];
+/** Sample orders that older versions of the app wrote to every phone. */
+const SAMPLE_ORDER_IDS = new Set(["o001", "o002", "o003"]);
 
 // ---------------------------------------------------------------------------
 // API → app-model mapping. The bundled mock catalog above stays as the
@@ -511,46 +291,54 @@ function apiOrderToApp(o: ApiOrder): Order {
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
-  const [orders, setOrders] = useState<Order[]>(MOCK_ORDERS);
-  const [shops, setShops] = useState<Shop[]>(MOCK_SHOPS);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [shops, setShops] = useState<Shop[]>([]);
   const [userLocation, setUserLocation] = useState<LatLng | null>(null);
   const shopsWithDistance = useMemo(
     () => shops.map((s) => withDistance(s, userLocation)),
     [shops, userLocation],
   );
-  const [isLive, setIsLive] = useState(false);
+  const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>("loading");
+  const isLive = catalogStatus === "ready";
   const [ordersLoadFailed, setOrdersLoadFailed] = useState(false);
   const [deliveryMode, setDeliveryMode] = useState<"pickup" | "delivery">("delivery");
   const [currentUser, setCurrentUserState] = useState<AppUser | null>(null);
-  const [shopProducts, setShopProducts] = useState<Record<string, Product[]>>(MOCK_PRODUCTS);
+  const [shopProducts, setShopProducts] = useState<Record<string, Product[]>>({});
 
   const isShopkeeper = currentUser?.role === "shopkeeper";
 
-  // Load the live catalog from the backend; on failure keep the bundled demo
-  // catalog so the app still works offline.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const apiShops = await apiListShops();
-        const productEntries = await Promise.all(
-          apiShops.map(
-            async (s) =>
-              [s.id, (await apiListShopProducts(s.id)).map(apiProductToApp)] as const,
-          ),
-        );
-        if (cancelled) return;
-        setShops(apiShops.map(apiShopToApp));
-        setShopProducts(Object.fromEntries(productEntries));
-        setIsLive(true);
-      } catch {
-        // Offline / backend unreachable — bundled catalog stays in place.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+  // Load the catalog from the backend. A failed reload keeps what is already
+  // on screen; a failed first load is reported so screens can offer a retry.
+  const reloadCatalog = useCallback(async () => {
+    setCatalogStatus((prev) => (prev === "ready" ? prev : "loading"));
+    try {
+      const apiShops = await apiListShops();
+      const productEntries = await Promise.all(
+        apiShops.map(
+          async (s) =>
+            [s.id, (await apiListShopProducts(s.id)).map(apiProductToApp)] as const,
+        ),
+      );
+      setShops(apiShops.map(apiShopToApp));
+      setShopProducts(Object.fromEntries(productEntries));
+      setCatalogStatus("ready");
+    } catch {
+      setCatalogStatus((prev) => (prev === "ready" ? prev : "error"));
+    }
   }, []);
+
+  useEffect(() => {
+    reloadCatalog();
+  }, [reloadCatalog]);
+
+  // Coming back to the app is a good moment to retry a failed load.
+  useEffect(() => {
+    if (catalogStatus !== "error") return;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") reloadCatalog();
+    });
+    return () => sub.remove();
+  }, [catalogStatus, reloadCatalog]);
 
   useEffect(() => {
     AsyncStorage.getItem("kk_cart").then((val) => {
@@ -559,12 +347,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     AsyncStorage.getItem("kk_orders").then((val) => {
       if (val) {
         const saved: Order[] = JSON.parse(val);
-        const savedIds = new Set(saved.map((o) => o.id));
-        const merged = [
-          ...MOCK_ORDERS.filter((m) => !savedIds.has(m.id)),
-          ...saved,
-        ];
-        setOrders(merged);
+        setOrders(saved.filter((o) => !SAMPLE_ORDER_IDS.has(o.id)));
       }
     });
     AsyncStorage.getItem("kk_user").then((val) => {
@@ -637,7 +420,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         prev.map((o) => (o.id === apiOrder.id ? apiOrderToApp(apiOrder) : o)),
       );
     } catch {
-      // Offline or locally-created order — nothing to refresh.
+      // Offline — the next poll tries again.
     }
   }, []);
 
@@ -669,24 +452,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // error is rethrown for the screen to report.
   const addProduct = useCallback(
     async (shopId: string, product: Omit<Product, "id" | "shopId" | "shopName">) => {
-      if (isLive) {
-        const created = await apiCreateProduct(shopId, productToApiInput(product));
-        setLocalProducts(shopId, (list) => [...list, apiProductToApp(created)]);
-        return;
-      }
-      const shop = shops.find((s) => s.id === shopId);
-      setLocalProducts(shopId, (list) => [
-        ...list,
-        {
-          ...product,
-          id: `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 4)}`,
-          shopId,
-          shopName: shop?.name ?? "",
-          isActive: true,
-        },
-      ]);
+      const created = await apiCreateProduct(shopId, productToApiInput(product));
+      setLocalProducts(shopId, (list) => [...list, apiProductToApp(created)]);
     },
-    [isLive, shops, setLocalProducts],
+    [setLocalProducts],
   );
 
   const updateProduct = useCallback(
@@ -694,7 +463,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setLocalProducts(shopId, (list) =>
         list.map((p) => (p.id === productId ? { ...p, ...updates } : p)),
       );
-      if (!isLive) return;
       try {
         const saved = await apiUpdateProduct(productId, productToApiUpdate(updates));
         setLocalProducts(shopId, (list) =>
@@ -705,13 +473,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         throw err;
       }
     },
-    [isLive, setLocalProducts, refreshInventory],
+    [setLocalProducts, refreshInventory],
   );
 
   const deleteProduct = useCallback(
     async (shopId: string, productId: string) => {
       setLocalProducts(shopId, (list) => list.filter((p) => p.id !== productId));
-      if (!isLive) return;
       try {
         await apiDeleteProduct(productId);
       } catch (err) {
@@ -719,7 +486,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         throw err;
       }
     },
-    [isLive, setLocalProducts, refreshInventory],
+    [setLocalProducts, refreshInventory],
   );
 
   const toggleProductActive = useCallback(
@@ -817,66 +584,52 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         throw new Error("placeOrder: cart is empty");
       }
 
-      // Live path: the backend computes prices and owns the order lifecycle.
-      if (isLive && currentUser) {
-        const apiOrder = await apiPlaceOrder({
-          shopId: cartShop.shopId,
-          customerPhone: currentUser.phone,
-          mode: deliveryMode,
-          ...(deliveryMode === "delivery" ? { address } : {}),
-          paymentMethod,
-          items: cart.map((i) => ({
-            productId: i.id,
-            quantity: i.quantity,
-            ...(i.selectedWeight ? { selectedWeight: i.selectedWeight } : {}),
-          })),
-        });
-        const newOrder = apiOrderToApp(apiOrder);
-        setOrders((prev) => [newOrder, ...prev]);
-        setCart([]);
-        return newOrder;
+      if (!currentUser) {
+        throw new Error("placeOrder: not signed in");
       }
 
-      // Offline/demo fallback: create the order locally.
-      const subtotal = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
-      const deliveryFee = deliveryMode === "delivery" ? (subtotal < 200 ? 30 : 0) : 0;
-      const newOrder: Order = {
-        id: `o${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+      // An order exists only once the server has it. There is deliberately no
+      // local fallback: the shop would never see such an order.
+      const apiOrder = await apiPlaceOrder({
         shopId: cartShop.shopId,
-        shopName: cartShop.shopName,
-        items: [...cart],
-        total: subtotal + deliveryFee,
-        deliveryFee,
-        status: "pending",
+        customerPhone: currentUser.phone,
         mode: deliveryMode,
-        address: deliveryMode === "delivery" ? address : undefined,
+        ...(deliveryMode === "delivery" ? { address } : {}),
         paymentMethod,
-        placedAt: new Date().toISOString(),
-      };
+        items: cart.map((i) => ({
+          productId: i.id,
+          quantity: i.quantity,
+          ...(i.selectedWeight ? { selectedWeight: i.selectedWeight } : {}),
+        })),
+      });
+      const newOrder = apiOrderToApp(apiOrder);
       setOrders((prev) => [newOrder, ...prev]);
       setCart([]);
       return newOrder;
     },
-    [cart, deliveryMode, isLive, currentUser]
+    [cart, deliveryMode, currentUser]
   );
 
   const updateOrderStatus = useCallback(
     async (orderId: string, status: Order["status"]) => {
       // Optimistic local update, then confirm with the backend.
-      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status } : o)));
-      if (isLive) {
-        try {
-          const updated = await apiUpdateOrderStatus(orderId, { status });
-          setOrders((prev) =>
-            prev.map((o) => (o.id === orderId ? apiOrderToApp(updated) : o)),
-          );
-        } catch {
-          // Transition rejected or offline — restore server truth.
-          refreshOrders();
-        }
+      const before = orders.find((o) => o.id === orderId)?.status;
+      const setStatus = (next: Order["status"]) =>
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: next } : o)));
+      setStatus(status);
+      try {
+        const updated = await apiUpdateOrderStatus(orderId, { status });
+        setOrders((prev) =>
+          prev.map((o) => (o.id === orderId ? apiOrderToApp(updated) : o)),
+        );
+      } catch {
+        // Not saved: undo it, then fetch the server's version. If that fails
+        // too, the shopkeeper's screens show that orders are out of date.
+        if (before) setStatus(before);
+        refreshOrders();
       }
     },
-    [isLive, refreshOrders]
+    [orders, refreshOrders]
   );
 
   const cartTotal = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
@@ -907,7 +660,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         shops: shopsWithDistance,
         userLocation,
         setUserLocation,
-        isLive,
+        catalogStatus,
+        reloadCatalog,
         refreshOrders,
         ordersLoadFailed,
         refreshOrder,

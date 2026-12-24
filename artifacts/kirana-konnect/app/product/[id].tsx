@@ -18,12 +18,6 @@ import { isWeightBased, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { formatRupees } from "@/utils/orderUtils";
 
-const MOCK_REVIEWS = [
-  { name: "Priya S.", rating: 5, comment: "Fresh and good quality! Always delivered quickly." },
-  { name: "Rahul M.", rating: 4, comment: "Great product at a fair price. Will order again." },
-  { name: "Anjali K.", rating: 5, comment: "Best quality in the area. Highly recommend." },
-];
-
 export default function ProductDetailScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -210,34 +204,6 @@ export default function ProductDetailScreen() {
           </View>
         )}
 
-        {/* Reviews */}
-        <View style={[styles.card, { marginTop: 8, backgroundColor: colors.card }]}>
-          <View style={styles.reviewsHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Customer Reviews</Text>
-            <View style={styles.ratingRow}>
-              <Feather name="star" size={13} color="#f59e0b" />
-              <Text style={[styles.ratingText, { color: colors.foreground }]}>4.5</Text>
-            </View>
-          </View>
-          {MOCK_REVIEWS.map((r, i) => (
-            <View key={i} style={[styles.reviewCard, { backgroundColor: colors.muted }, i > 0 && { marginTop: 10 }]}>
-              <View style={styles.reviewTop}>
-                <View style={[styles.reviewAvatar, { backgroundColor: colors.primary + "18" }]}>
-                  <Text style={[styles.reviewInitial, { color: colors.primary }]}>{r.name[0]}</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.reviewName, { color: colors.foreground }]}>{r.name}</Text>
-                  <View style={styles.starsRow}>
-                    {Array.from({ length: 5 }).map((_, si) => (
-                      <Feather key={si} name="star" size={11} color={si < r.rating ? "#f59e0b" : colors.border} />
-                    ))}
-                  </View>
-                </View>
-              </View>
-              <Text style={[styles.reviewText, { color: colors.mutedForeground }]}>{r.comment}</Text>
-            </View>
-          ))}
-        </View>
       </ScrollView>
 
       {/* Fixed bottom bar */}
@@ -474,33 +440,6 @@ const styles = StyleSheet.create({
   qtyNum: {
     fontSize: 18, fontWeight: "700", fontFamily: "Inter_700Bold",
     minWidth: 28, textAlign: "center",
-  },
-  reviewsHeader: {
-    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-  },
-  ratingRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  ratingText: {
-    fontSize: 14, fontWeight: "700", fontFamily: "Inter_700Bold",
-  },
-  reviewCard: {
-    borderRadius: 10,
-    padding: 12,
-    gap: 8,
-  },
-  reviewTop: { flexDirection: "row", alignItems: "center", gap: 10 },
-  reviewAvatar: {
-    width: 34, height: 34, borderRadius: 17,
-    alignItems: "center", justifyContent: "center",
-  },
-  reviewInitial: {
-    fontSize: 14, fontWeight: "700", fontFamily: "Inter_700Bold",
-  },
-  reviewName: {
-    fontSize: 13, fontWeight: "600", fontFamily: "Inter_600SemiBold",
-  },
-  starsRow: { flexDirection: "row", gap: 2, marginTop: 2 },
-  reviewText: {
-    fontSize: 12, fontFamily: "Inter_400Regular", lineHeight: 18,
   },
   bottomBar: {
     position: "absolute",
