@@ -60,6 +60,6 @@ export const ordersTable = pgTable("orders", {
   placedAt: timestamp("placed_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
-});
+}).enableRLS();
 
 export type OrderRow = typeof ordersTable.$inferSelect;
