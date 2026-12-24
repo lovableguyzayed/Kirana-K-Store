@@ -28,7 +28,7 @@ export const productsTable = pgTable("products", {
   isWeightBased: boolean("is_weight_based").notNull().default(false),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}).enableRLS();
 
 export const insertProductSchema = createInsertSchema(productsTable).omit({
   id: true,

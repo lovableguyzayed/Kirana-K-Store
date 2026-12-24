@@ -29,6 +29,13 @@
       "when": 1798145596389,
       "tag": "0003_shop_delivery_area",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798146301458,
+      "tag": "0004_lock_tables",
+      "breakpoints": true
     }
   ]
 }

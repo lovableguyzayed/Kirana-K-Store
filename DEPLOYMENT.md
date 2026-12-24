@@ -137,10 +137,28 @@ token and would be locked out of ordering.
 ### 1.6 Row Level Security
 
 Supabase exposes Postgres over its own REST API (PostgREST) using the anon
-key. Even though your traffic goes through the Express server, **enable RLS on
-every table** so the anon key alone can't read or write anything. The Express
-server connects with the database password (bypasses RLS), so this costs you
-nothing and closes a real hole.
+key, which anyone can read out of the app. Row Level Security is therefore on
+for every table, with no policies: that key can read and write nothing. The
+Express server connects as the tables' owner, which RLS does not restrict.
+
+This is part of the schema (`.enableRLS()` in `lib/db/src/schema`), so
+migrations apply it. Add `.enableRLS()` to every new table too. Never use
+`FORCE ROW LEVEL SECURITY`: it would lock out the server as well.
+
+To check, run this in the SQL Editor. `locked` must be true for every table,
+and `server_owns_it` must be true for the server to keep working:
+
+```sql
+select relname as table_name,
+       relrowsecurity as locked,
+       pg_get_userbyid(relowner) = 'postgres' as server_owns_it
+from pg_class
+where relnamespace = 'public'::regnamespace and relkind = 'r';
+```
+
+If the server ever stops seeing its data because of this, undo it with
+`alter table public.<name> disable row level security;`. No data is involved
+either way.
 
 ---
 
@@ -343,7 +361,8 @@ Before announcing the app publicly:
 - [ ] **Shop ownership checks** — shopkeeper accounts aren't linked to shops
       yet, so order-status changes can't verify the caller owns the shop.
       Arrives with shopkeeper registration.
-- [ ] **RLS enabled** on all Supabase tables and storage buckets.
+- [x] **RLS enabled** on all database tables (see 1.6). Storage buckets, once
+      used, need their own policies.
 - [x] **Rate limiting** — 300 requests / 15 min per IP on `/api`. OTP sends
       go straight to Supabase Auth, whose own limits apply (Authentication →
       Rate Limits) — tighten them there to control SMS spend.

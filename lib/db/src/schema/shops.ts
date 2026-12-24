@@ -30,7 +30,7 @@ export const shopsTable = pgTable("shops", {
   ownerPhone: text("owner_phone").unique(),
   ownerName: text("owner_name"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}).enableRLS();
 
 export const insertShopSchema = createInsertSchema(shopsTable).omit({
   id: true,
