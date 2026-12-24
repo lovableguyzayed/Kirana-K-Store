@@ -22,7 +22,7 @@ const CATEGORY_FILTERS = ["All", ...Object.keys(CATEGORY_ICONS)];
 export default function SearchScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { setSelectedShop, shopProducts, shops } = useApp();
+  const { shopProducts, shops } = useApp();
   const [query, setQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
   const inputRef = useRef<TextInput>(null);
@@ -177,10 +177,7 @@ export default function SearchScreen() {
                   <TouchableOpacity
                     key={shop.id}
                     style={[styles.shopRow, { backgroundColor: colors.card, borderColor: colors.border }]}
-                    onPress={() => {
-                      setSelectedShop(shop);
-                      router.push({ pathname: "/shop/[id]", params: { id: shop.id } });
-                    }}
+                    onPress={() => router.push({ pathname: "/shop/[id]", params: { id: shop.id } })}
                     accessibilityLabel={`Open ${shop.name}`}
                     accessibilityRole="button"
                   >
@@ -212,13 +209,7 @@ export default function SearchScreen() {
             return (
               <TouchableOpacity
                 style={[styles.productRow, { backgroundColor: colors.card, borderColor: colors.border }]}
-                onPress={() => {
-                  const shop = shops.find((s) => s.id === item.shopId);
-                  if (shop) {
-                    setSelectedShop(shop);
-                    router.push({ pathname: "/shop/[id]", params: { id: item.shopId } });
-                  }
-                }}
+                onPress={() => router.push({ pathname: "/shop/[id]", params: { id: item.shopId } })}
                 accessibilityLabel={`${item.name} from ${item.shopName}`}
                 accessibilityRole="button"
               >

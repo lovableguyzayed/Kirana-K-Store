@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Order, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { shortOrderId } from "@/utils/orderUtils";
+import { formatRupees, shortOrderId } from "@/utils/orderUtils";
 
 type OrderStatus = Order["status"];
 
@@ -308,7 +308,7 @@ export default function TrackingScreen() {
             <Text style={[styles.shopName, { color: colors.foreground }]}>{order.shopName}</Text>
             <Text style={[styles.orderId, { color: colors.mutedForeground }]}>Order #{shortOrderId(order.id)}</Text>
           </View>
-          <Text style={[styles.orderTotal, { color: colors.primary }]}>₹{order.total + order.deliveryFee}</Text>
+          <Text style={[styles.orderTotal, { color: colors.primary }]}>{formatRupees(order.total)}</Text>
         </View>
 
         {/* Live Rider Map */}
@@ -422,7 +422,7 @@ export default function TrackingScreen() {
             <View key={item.id} style={styles.orderItem}>
               <Text style={[styles.orderItemQty, { color: colors.mutedForeground }]}>{item.quantity}×</Text>
               <Text style={[styles.orderItemName, { color: colors.foreground }]} numberOfLines={1}>{item.name}</Text>
-              <Text style={[styles.orderItemPrice, { color: colors.foreground }]}>₹{item.price * item.quantity}</Text>
+              <Text style={[styles.orderItemPrice, { color: colors.foreground }]}>{formatRupees(item.price * item.quantity)}</Text>
             </View>
           ))}
           <View style={[styles.orderDivider, { backgroundColor: colors.border }]} />
@@ -435,7 +435,7 @@ export default function TrackingScreen() {
           </View>
           <View style={[styles.orderItem, styles.totalRow]}>
             <Text style={[styles.totalLabel, { color: colors.foreground }]}>Total</Text>
-            <Text style={[styles.totalVal, { color: colors.primary }]}>₹{order.total + order.deliveryFee}</Text>
+            <Text style={[styles.totalVal, { color: colors.primary }]}>{formatRupees(order.total)}</Text>
           </View>
         </View>
 

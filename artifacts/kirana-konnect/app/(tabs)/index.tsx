@@ -28,7 +28,7 @@ const SHEET_EXPANDED = SCREEN_H * 0.65;
 export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { setSelectedShop, cartCount, shops } = useApp();
+  const { cartCount, shops } = useApp();
   const [activeFilter, setActiveFilter] = useState("All");
   const [search, setSearch] = useState("");
   const [selectedPin, setSelectedPin] = useState<Shop | null>(null);
@@ -92,7 +92,6 @@ export default function HomeScreen() {
   };
 
   const handleViewShop = (shop: Shop) => {
-    setSelectedShop(shop);
     router.push({ pathname: "/shop/[id]", params: { id: shop.id } });
   };
 

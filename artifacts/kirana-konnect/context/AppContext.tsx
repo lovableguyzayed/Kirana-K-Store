@@ -70,6 +70,7 @@ export interface Order {
   shopId: string;
   shopName: string;
   items: CartItem[];
+  /** What the customer pays, delivery fee included (same as the API). */
   total: number;
   deliveryFee: number;
   status: "pending" | "accepted" | "packed" | "out_for_delivery" | "delivered" | "rejected";
@@ -101,7 +102,6 @@ interface AppContextType {
   refreshOrder: (orderId: string) => Promise<void>;
   getProductsByShop: (shopId: string) => Product[];
   getProductById: (productId: string) => Product | undefined;
-  selectedShop: Shop | null;
   deliveryMode: "pickup" | "delivery";
   isShopkeeper: boolean;
   currentUser: AppUser | null;
@@ -120,7 +120,6 @@ interface AppContextType {
   removeFromCart: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
-  setSelectedShop: (shop: Shop | null) => void;
   setDeliveryMode: (mode: "pickup" | "delivery") => void;
   placeOrder: (address: string, paymentMethod: "cod" | "upi") => Promise<Order>;
   updateOrderStatus: (orderId: string, status: Order["status"]) => Promise<void>;
@@ -347,7 +346,7 @@ const MOCK_ORDERS: Order[] = [
       { id: "p3", name: "Britannia Bread", price: 40, unit: "loaf", shopId: "s3", shopName: "Mohan Kirana", category: "Bakery", stock: 20, quantity: 1 },
       { id: "p4", name: "Tata Salt 1kg", price: 22, unit: "kg", shopId: "s3", shopName: "Mohan Kirana", category: "Staples", stock: 80, quantity: 2 },
     ],
-    total: 84,
+    total: 99,
     deliveryFee: 15,
     status: "out_for_delivery",
     mode: "delivery",
@@ -363,7 +362,7 @@ const MOCK_ORDERS: Order[] = [
       { id: "p1", name: "Amul Milk 500ml", price: 25, unit: "packet", shopId: "s1", shopName: "Gupta Kirana", category: "Dairy", stock: 50, quantity: 2 },
       { id: "p5", name: "Parle-G Biscuits", price: 10, unit: "pack", shopId: "s1", shopName: "Gupta Kirana", category: "Snacks", stock: 100, quantity: 3 },
     ],
-    total: 80,
+    total: 100,
     deliveryFee: 20,
     status: "delivered",
     mode: "delivery",
@@ -521,7 +520,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
   const [isLive, setIsLive] = useState(false);
   const [ordersLoadFailed, setOrdersLoadFailed] = useState(false);
-  const [selectedShop, setSelectedShop] = useState<Shop | null>(null);
   const [deliveryMode, setDeliveryMode] = useState<"pickup" | "delivery">("delivery");
   const [currentUser, setCurrentUserState] = useState<AppUser | null>(null);
   const [shopProducts, setShopProducts] = useState<Record<string, Product[]>>(MOCK_PRODUCTS);
@@ -812,14 +810,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const placeOrder = useCallback(
     async (address: string, paymentMethod: "cod" | "upi"): Promise<Order> => {
-      if (!selectedShop) {
-        throw new Error("placeOrder: selectedShop is null");
+      // The order goes to the shop the items came from, never to whichever
+      // shop page was opened last.
+      const cartShop = cart[0];
+      if (!cartShop) {
+        throw new Error("placeOrder: cart is empty");
       }
 
       // Live path: the backend computes prices and owns the order lifecycle.
       if (isLive && currentUser) {
         const apiOrder = await apiPlaceOrder({
-          shopId: selectedShop.id,
+          shopId: cartShop.shopId,
           customerPhone: currentUser.phone,
           mode: deliveryMode,
           ...(deliveryMode === "delivery" ? { address } : {}),
@@ -837,14 +838,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Offline/demo fallback: create the order locally.
-      const total = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
-      const deliveryFee = deliveryMode === "delivery" ? (total < 200 ? 30 : 0) : 0;
+      const subtotal = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+      const deliveryFee = deliveryMode === "delivery" ? (subtotal < 200 ? 30 : 0) : 0;
       const newOrder: Order = {
         id: `o${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
-        shopId: selectedShop.id,
-        shopName: selectedShop.name,
+        shopId: cartShop.shopId,
+        shopName: cartShop.shopName,
         items: [...cart],
-        total,
+        total: subtotal + deliveryFee,
         deliveryFee,
         status: "pending",
         mode: deliveryMode,
@@ -856,7 +857,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setCart([]);
       return newOrder;
     },
-    [cart, deliveryMode, selectedShop, isLive, currentUser]
+    [cart, deliveryMode, isLive, currentUser]
   );
 
   const updateOrderStatus = useCallback(
@@ -912,7 +913,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         refreshOrder,
         getProductsByShop: getProductsByShopCtx,
         getProductById: getProductByIdCtx,
-        selectedShop,
         deliveryMode,
         isShopkeeper,
         currentUser,
@@ -931,7 +931,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         removeFromCart,
         updateQuantity,
         clearCart,
-        setSelectedShop,
         setDeliveryMode,
         placeOrder,
         updateOrderStatus,

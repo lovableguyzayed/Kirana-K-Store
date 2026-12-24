@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import EmptyState from "@/components/ui/EmptyState";
 import { Order, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { shortOrderId } from "@/utils/orderUtils";
+import { formatRupees, shortOrderId } from "@/utils/orderUtils";
 
 const STATUS_COLORS: Record<Order["status"], string> = {
   pending: "#FF9800",
@@ -30,7 +30,7 @@ const STATUS_LABELS: Record<Order["status"], string> = {
 export default function OrdersScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { orders, cart, addToCart, clearCart, setSelectedShop, shops } = useApp();
+  const { orders, cart, addToCart, clearCart } = useApp();
   const [refreshing, setRefreshing] = useState(false);
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
@@ -38,11 +38,8 @@ export default function OrdersScreen() {
   const onRefresh = () => { setRefreshing(true); setTimeout(() => setRefreshing(false), 800); };
 
   const handleReorder = (order: Order) => {
-    const shop = shops.find((s) => s.id === order.shopId);
-
     const doReorder = () => {
       clearCart();
-      if (shop) setSelectedShop(shop);
       order.items.forEach((item) => addToCart(item, { priceOverride: item.price }));
       router.push("/cart");
     };
@@ -116,7 +113,7 @@ export default function OrdersScreen() {
               <View style={styles.cardFooter}>
                 <View>
                   <Text style={[styles.total, { color: colors.foreground }]}>
-                    ₹{order.total + order.deliveryFee}
+                    {formatRupees(order.total)}
                   </Text>
                   <Text style={[styles.mode, { color: colors.mutedForeground }]}>
                     {order.mode === "delivery" ? "Home Delivery" : "Pickup"} · {order.paymentMethod.toUpperCase()}

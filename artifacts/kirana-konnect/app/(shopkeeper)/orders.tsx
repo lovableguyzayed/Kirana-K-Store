@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import OrdersStaleBanner from "@/components/OrdersStaleBanner";
 import { Order, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { formatItemQuantity, shortOrderId } from "@/utils/orderUtils";
+import { formatItemQuantity, formatRupees, shortOrderId } from "@/utils/orderUtils";
 
 /**
  * Everything needed to pack and deliver an order. Shown on new and active
@@ -140,7 +140,7 @@ export default function ShopkeeperOrders() {
                       {new Date(order.placedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                     </Text>
                   </View>
-                  <Text style={[styles.orderTotal, { color: colors.primary }]}>₹{order.total + order.deliveryFee}</Text>
+                  <Text style={[styles.orderTotal, { color: colors.primary }]}>{formatRupees(order.total)}</Text>
                 </View>
                 <OrderDetails order={order} />
                 <View style={styles.actionBtns}>
@@ -180,7 +180,7 @@ export default function ShopkeeperOrders() {
                       {new Date(order.placedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                     </Text>
                   </View>
-                  <Text style={[styles.orderTotal, { color: colors.primary }]}>₹{order.total + order.deliveryFee}</Text>
+                  <Text style={[styles.orderTotal, { color: colors.primary }]}>{formatRupees(order.total)}</Text>
                 </View>
                 <OrderDetails order={order} />
                 <View style={styles.statusRow}>

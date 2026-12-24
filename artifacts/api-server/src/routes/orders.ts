@@ -29,13 +29,28 @@ const router: IRouter = Router();
 const FREE_DELIVERY_THRESHOLD = 200;
 const DELIVERY_FEE = 30;
 
-/** Parses weight labels like "500 g" / "1.5 kg" into kilograms. */
-function parseWeightKg(label: string): number | null {
-  const match = /^([\d.]+)\s*(g|kg)$/i.exec(label.trim());
+/** Weight and volume units the app sends, and how many make a kg or litre. */
+const UNITS_PER_BASE = new Map([
+  ["kg", 1],
+  ["g", 1000],
+  ["gm", 1000],
+  ["l", 1],
+  ["litre", 1],
+  ["liter", 1],
+  ["ml", 1000],
+]);
+
+/**
+ * Parses labels like "500 gm", "1.5 kg" or "250 ml" into the kg or litres
+ * the catalog price is quoted in.
+ */
+function parseBaseQuantity(label: string): number | null {
+  const match = /^(\d+(?:\.\d+)?)\s*([a-z]+)$/i.exec(label.trim());
   if (!match) return null;
   const value = Number(match[1]);
-  if (!Number.isFinite(value) || value <= 0) return null;
-  return match[2].toLowerCase() === "g" ? value / 1000 : value;
+  const unitsPerBase = UNITS_PER_BASE.get(match[2].toLowerCase());
+  if (unitsPerBase === undefined || value <= 0) return null;
+  return value / unitsPerBase;
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -89,14 +104,14 @@ router.post("/orders", requireAuthIfEnabled, async (req, res) => {
     // at a per-kg catalog price).
     let price = product.price;
     if (product.isWeightBased) {
-      const kg = item.selectedWeight ? parseWeightKg(item.selectedWeight) : null;
-      if (kg === null) {
+      const baseQuantity = item.selectedWeight ? parseBaseQuantity(item.selectedWeight) : null;
+      if (baseQuantity === null) {
         res.status(400).json({
           message: `Weight-based item needs a weight like "500 g": ${product.name}`,
         });
         return;
       }
-      price = round2(product.price * kg);
+      price = round2(product.price * baseQuantity);
     }
 
     items.push({

@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { formatRupees } from "@/utils/orderUtils";
 import { isShopCurrentlyOpen } from "@/utils/shopUtils";
 
 const ADDRESSES = [
@@ -28,7 +29,7 @@ const ADDRESSES = [
 export default function CheckoutScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { cart, cartTotal, deliveryMode, selectedShop, placeOrder } = useApp();
+  const { cart, cartTotal, cartShopId, deliveryMode, placeOrder, shops } = useApp();
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 0);
@@ -41,6 +42,8 @@ export default function CheckoutScreen() {
   const [placing, setPlacing] = useState(false);
   const customAddressRef = useRef<TextInput>(null);
 
+  // The shop being ordered from is the one the cart items belong to.
+  const shop = shops.find((s) => s.id === cartShopId);
   const deliveryFee = deliveryMode === "delivery" ? (cartTotal < 200 ? 30 : 0) : 0;
   const grandTotal = cartTotal + deliveryFee;
 
@@ -54,17 +57,12 @@ export default function CheckoutScreen() {
     }
     setAddressError(null);
 
-    if (selectedShop && !isShopCurrentlyOpen(selectedShop)) {
+    if (shop && !isShopCurrentlyOpen(shop)) {
       Alert.alert(
         "Store Closed",
         "This store is currently closed and cannot accept new orders.",
         [{ text: "OK" }]
       );
-      return;
-    }
-
-    if (!selectedShop) {
-      Alert.alert("No Store Selected", "Please go back and select a store.");
       return;
     }
 
@@ -210,19 +208,19 @@ export default function CheckoutScreen() {
 
         <View style={[styles.orderSummary, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Order Summary</Text>
-          <Text style={[styles.shopFrom, { color: colors.mutedForeground }]}>From: {selectedShop?.name || "Shop"}</Text>
+          <Text style={[styles.shopFrom, { color: colors.mutedForeground }]}>From: {shop?.name ?? cart[0]?.shopName}</Text>
           {cart.map((item) => (
             <View key={item.id} style={styles.summaryRow}>
               <Text style={[styles.summaryItemName, { color: colors.foreground }]} numberOfLines={1}>
                 {item.quantity}× {item.name}
               </Text>
-              <Text style={[styles.summaryItemPrice, { color: colors.foreground }]}>₹{item.price * item.quantity}</Text>
+              <Text style={[styles.summaryItemPrice, { color: colors.foreground }]}>{formatRupees(item.price * item.quantity)}</Text>
             </View>
           ))}
           <View style={[styles.summaryDivider, { backgroundColor: colors.border }]} />
           <View style={styles.summaryRow}>
             <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Subtotal</Text>
-            <Text style={[styles.summaryVal, { color: colors.foreground }]}>₹{cartTotal}</Text>
+            <Text style={[styles.summaryVal, { color: colors.foreground }]}>{formatRupees(cartTotal)}</Text>
           </View>
           <View style={styles.summaryRow}>
             <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Delivery Fee</Text>
@@ -232,7 +230,7 @@ export default function CheckoutScreen() {
           </View>
           <View style={[styles.totalRow, { borderTopColor: colors.border }]}>
             <Text style={[styles.totalLabel, { color: colors.foreground }]}>Total</Text>
-            <Text style={[styles.totalVal, { color: colors.primary }]}>₹{grandTotal}</Text>
+            <Text style={[styles.totalVal, { color: colors.primary }]}>{formatRupees(grandTotal)}</Text>
           </View>
         </View>
       </ScrollView>
@@ -243,14 +241,14 @@ export default function CheckoutScreen() {
           onPress={handlePlaceOrder}
           disabled={placing}
           activeOpacity={0.85}
-          accessibilityLabel={`Place order — ₹${grandTotal}`}
+          accessibilityLabel={`Place order — ${formatRupees(grandTotal)}`}
           accessibilityRole="button"
         >
           {placing ? (
             <ActivityIndicator color="#fff" />
           ) : (
             <>
-              <Text style={styles.placeOrderText}>Place Order · ₹{grandTotal}</Text>
+              <Text style={styles.placeOrderText}>Place Order · {formatRupees(grandTotal)}</Text>
               <Feather name="arrow-right" size={18} color="#fff" />
             </>
           )}

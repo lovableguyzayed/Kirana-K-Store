@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AddToCartModal from "@/components/AddToCartModal";
 import { CartItem, isWeightBased, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { formatRupees } from "@/utils/orderUtils";
 
 export default function CartScreen() {
   const colors = useColors();
@@ -111,7 +112,7 @@ export default function CartScreen() {
                     : item.unit}
                 </Text>
                 <Text style={[styles.itemPrice, { color: colors.foreground }]}>
-                  ₹{item.price} {item.selectedWeight ? "per selection" : "each"}
+                  {formatRupees(item.price)} {item.selectedWeight ? "per selection" : "each"}
                 </Text>
               </View>
               <View style={styles.itemActions}>
@@ -140,7 +141,7 @@ export default function CartScreen() {
                         <Feather name="plus" size={14} color={colors.primary} />
                       </TouchableOpacity>
                     </View>
-                    <Text style={[styles.itemTotal, { color: colors.foreground }]}>₹{item.price * item.quantity}</Text>
+                    <Text style={[styles.itemTotal, { color: colors.foreground }]}>{formatRupees(item.price * item.quantity)}</Text>
                     <TouchableOpacity
                       onPress={() => { removeFromCart(item.id); if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); }}
                     >
@@ -165,7 +166,7 @@ export default function CartScreen() {
                         <Feather name="plus" size={14} color={colors.primary} />
                       </TouchableOpacity>
                     </View>
-                    <Text style={[styles.itemTotal, { color: colors.foreground }]}>₹{item.price * item.quantity}</Text>
+                    <Text style={[styles.itemTotal, { color: colors.foreground }]}>{formatRupees(item.price * item.quantity)}</Text>
                     <TouchableOpacity
                       onPress={() => { removeFromCart(item.id); if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); }}
                     >
@@ -182,7 +183,7 @@ export default function CartScreen() {
           <Text style={[styles.summaryTitle, { color: colors.foreground }]}>Price Breakdown</Text>
           <View style={styles.summaryRow}>
             <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Subtotal ({cartCount} items)</Text>
-            <Text style={[styles.summaryVal, { color: colors.foreground }]}>₹{cartTotal}</Text>
+            <Text style={[styles.summaryVal, { color: colors.foreground }]}>{formatRupees(cartTotal)}</Text>
           </View>
           <View style={styles.summaryRow}>
             <Text style={[styles.summaryLabel, { color: colors.mutedForeground }]}>Delivery Fee</Text>
@@ -192,12 +193,12 @@ export default function CartScreen() {
           </View>
           {deliveryMode === "delivery" && cartTotal < 200 && (
             <Text style={[styles.freeDeliveryHint, { color: colors.primary }]}>
-              Add ₹{200 - cartTotal} more for free delivery
+              Add {formatRupees(200 - cartTotal)} more for free delivery
             </Text>
           )}
           <View style={[styles.totalRow, { borderTopColor: colors.border }]}>
             <Text style={[styles.totalLabel, { color: colors.foreground }]}>Total</Text>
-            <Text style={[styles.totalVal, { color: colors.primary }]}>₹{grandTotal}</Text>
+            <Text style={[styles.totalVal, { color: colors.primary }]}>{formatRupees(grandTotal)}</Text>
           </View>
         </View>
       </ScrollView>
@@ -205,7 +206,7 @@ export default function CartScreen() {
       <View style={[styles.checkoutBar, { backgroundColor: colors.background, borderTopColor: colors.border, paddingBottom: bottomPad + 12 }]}>
         <View>
           <Text style={[styles.totalLabel2, { color: colors.mutedForeground }]}>Total Amount</Text>
-          <Text style={[styles.totalVal2, { color: colors.foreground }]}>₹{grandTotal}</Text>
+          <Text style={[styles.totalVal2, { color: colors.foreground }]}>{formatRupees(grandTotal)}</Text>
         </View>
         <TouchableOpacity
           style={[styles.checkoutBtn, { backgroundColor: colors.primary }]}
