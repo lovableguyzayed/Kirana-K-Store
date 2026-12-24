@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { shortOrderId } from "@/utils/orderUtils";
 
 export default function OrderSuccessScreen() {
   const colors = useColors();
@@ -120,7 +121,7 @@ export default function OrderSuccessScreen() {
             <View style={{ flex: 1 }}>
               <Text style={[styles.shopName, { color: colors.foreground }]}>{order.shopName}</Text>
               <Text style={[styles.orderId, { color: colors.mutedForeground }]}>
-                Order #{order.id.toUpperCase()}
+                Order #{shortOrderId(order.id)}
               </Text>
             </View>
             <View style={[styles.modeBadge, { backgroundColor: colors.primary + "15" }]}>

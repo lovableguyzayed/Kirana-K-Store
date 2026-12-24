@@ -13,8 +13,10 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import OrdersStaleBanner from "@/components/OrdersStaleBanner";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { shortOrderId } from "@/utils/orderUtils";
 
 export default function ShopkeeperDashboard() {
   const colors = useColors();
@@ -114,6 +116,8 @@ export default function ShopkeeperDashboard() {
         contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: bottomPad + 16 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       >
+        <OrdersStaleBanner />
+
         <View style={styles.statsRow}>
           {STAT_CARDS.map((stat) => (
             <View
@@ -157,7 +161,7 @@ export default function ShopkeeperDashboard() {
             myOrders.slice(0, 3).map((order) => (
               <View key={order.id} style={[styles.orderRow, { borderBottomColor: colors.border }]}>
                 <View>
-                  <Text style={[styles.orderId, { color: colors.foreground }]}>#{order.id.toUpperCase()}</Text>
+                  <Text style={[styles.orderId, { color: colors.foreground }]}>#{shortOrderId(order.id)}</Text>
                   <Text style={[styles.orderItems, { color: colors.mutedForeground }]}>
                     {order.items.length} item{order.items.length > 1 ? "s" : ""} · {order.paymentMethod.toUpperCase()}
                   </Text>
