@@ -30,7 +30,7 @@ function describeOrderError(err: unknown): string {
     return "No reply from the server. Check your internet, then look in My Orders before ordering again.";
   }
   if (err.status === 409) {
-    // Closed, or too far to deliver: the server says which.
+    // Closed, too far to deliver or out of stock: the server says which.
     const message = (err.data as { message?: string } | null)?.message;
     if (message) return message;
   }
@@ -43,7 +43,7 @@ function describeOrderError(err: unknown): string {
 export default function CheckoutScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { cart, cartTotal, cartShopId, deliveryMode, placeOrder, shops, refreshShops } = useApp();
+  const { cart, cartTotal, cartShopId, deliveryMode, placeOrder, shops, refreshShops, refreshProducts } = useApp();
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 34 : 0);
@@ -94,6 +94,7 @@ export default function CheckoutScreen() {
     } catch (err) {
       setError(describeOrderError(err));
       refreshShops();
+      if (cartShopId) refreshProducts(cartShopId); // so the cart shows what is left
     } finally {
       setPlacing(false);
     }

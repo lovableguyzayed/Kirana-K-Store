@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import {
   ORDER_STATUS_TRANSITIONS,
   db,
@@ -18,6 +18,7 @@ import {
   UpdateOrderStatusBody,
 } from "@workspace/api-zod";
 import { distanceKm } from "../lib/distance";
+import { isWithinHours } from "../lib/shopHours";
 import {
   callerPhone,
   canManageShop,
@@ -36,6 +37,7 @@ const UNITS_PER_BASE = new Map([
   ["kg", 1],
   ["g", 1000],
   ["gm", 1000],
+  ["gram", 1000],
   ["l", 1],
   ["litre", 1],
   ["liter", 1],
@@ -54,6 +56,18 @@ function parseBaseQuantity(label: string): number | null {
   if (unitsPerBase === undefined || value <= 0) return null;
   return value / unitsPerBase;
 }
+
+/** Thrown inside the order transaction to undo it. */
+class OutOfStockError extends Error {
+  constructor(readonly productId: string) {
+    super("Out of stock");
+  }
+}
+
+const outOfStockMessage = (product: { name: string; stock: number; unit: string }, weighed: boolean) =>
+  product.stock <= 0
+    ? `${product.name} is out of stock.`
+    : `Only ${product.stock}${weighed ? ` ${product.unit}` : ""} left of ${product.name}. Please change your cart.`;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -80,10 +94,13 @@ router.post("/orders", requireAuthIfEnabled, async (req, res) => {
     return;
   }
 
-  // Only the owner's own switch is checked here; the app also applies the
-  // shop's opening hours.
   if (!shop.isOpen) {
     res.status(409).json({ message: `${shop.name} is not taking orders right now.` });
+    return;
+  }
+
+  if (!isWithinHours(shop.openTime, shop.closeTime)) {
+    res.status(409).json({ message: `${shop.name} is closed now. It opens at ${shop.openTime}.` });
     return;
   }
 
@@ -112,6 +129,9 @@ router.post("/orders", requireAuthIfEnabled, async (req, res) => {
   const productById = new Map(products.map((p) => [p.id, p]));
 
   const items: OrderItemSnapshot[] = [];
+  /** Per product: units to take out of stock, or kg/litres asked for. */
+  const units = new Map<string, number>();
+  const weights = new Map<string, number>();
   for (const item of body.items) {
     const product = productById.get(item.productId);
     if (!product) {
@@ -122,8 +142,14 @@ router.post("/orders", requireAuthIfEnabled, async (req, res) => {
     // Prices are always computed server-side from the catalog. Weight-based
     // items derive the line price from the requested weight (e.g. "500 g"
     // at a per-kg catalog price).
+    //
+    // The app sells anything priced per kg or litre by weight, even if the
+    // shopkeeper left the item's weight setting off.
     let price = product.price;
-    if (product.isWeightBased) {
+    const weighed =
+      product.isWeightBased ||
+      (!!item.selectedWeight && UNITS_PER_BASE.has(product.unit.toLowerCase()));
+    if (weighed) {
       const baseQuantity = item.selectedWeight ? parseBaseQuantity(item.selectedWeight) : null;
       if (baseQuantity === null) {
         res.status(400).json({
@@ -132,6 +158,9 @@ router.post("/orders", requireAuthIfEnabled, async (req, res) => {
         return;
       }
       price = round2(product.price * baseQuantity);
+      weights.set(product.id, (weights.get(product.id) ?? 0) + baseQuantity * item.quantity);
+    } else {
+      units.set(product.id, (units.get(product.id) ?? 0) + item.quantity);
     }
 
     items.push({
@@ -141,30 +170,69 @@ router.post("/orders", requireAuthIfEnabled, async (req, res) => {
       unit: product.unit,
       quantity: item.quantity,
       ...(item.selectedWeight ? { selectedWeight: item.selectedWeight } : {}),
+      ...(weighed ? {} : { stockTaken: true }),
     });
+  }
+
+  // Loose items are only checked: stock is a whole number, so "500 g" cannot
+  // be taken out of it. Items sold per g or ml have no clear stock unit.
+  for (const [id, weight] of weights) {
+    const product = productById.get(id)!;
+    const inKgOrLitres = UNITS_PER_BASE.get(product.unit.toLowerCase()) === 1;
+    if (product.stock <= 0 || (inKgOrLitres && weight > product.stock + 1e-9)) {
+      res.status(409).json({ message: outOfStockMessage(product, true) });
+      return;
+    }
   }
 
   const subtotal = round2(items.reduce((sum, i) => sum + i.price * i.quantity, 0));
   const deliveryFee =
     body.mode === "delivery" && subtotal < FREE_DELIVERY_THRESHOLD ? DELIVERY_FEE : 0;
 
-  const [order] = await db
-    .insert(ordersTable)
-    .values({
-      shopId: shop.id,
-      shopName: shop.name,
-      // A verified login token is the source of truth for identity; the
-      // body value is only trusted for anonymous (pre-auth rollout) callers.
-      customerPhone: normalizePhone(req.auth?.phone ?? body.customerPhone),
-      items,
-      total: round2(subtotal + deliveryFee),
-      deliveryFee,
-      mode: body.mode,
-      address: body.address ?? null,
-      distanceKm: distance,
-      paymentMethod: body.paymentMethod,
-    })
-    .returning();
+  let order: typeof ordersTable.$inferSelect;
+  try {
+    // All or nothing: two customers cannot both get the last one, and a failed
+    // order takes no stock.
+    order = await db.transaction(async (tx) => {
+      // Always in the same sequence, so that two orders cannot block each other.
+      for (const [id, quantity] of [...units].sort(([a], [b]) => (a < b ? -1 : 1))) {
+        const taken = await tx
+          .update(productsTable)
+          .set({ stock: sql`${productsTable.stock} - ${quantity}` })
+          .where(and(eq(productsTable.id, id), gte(productsTable.stock, quantity)))
+          .returning({ id: productsTable.id });
+        if (taken.length === 0) throw new OutOfStockError(id);
+      }
+
+      const [order] = await tx
+        .insert(ordersTable)
+        .values({
+          shopId: shop.id,
+          shopName: shop.name,
+          // A verified login token is the source of truth for identity; the
+          // body value is only trusted for anonymous (pre-auth rollout) callers.
+          customerPhone: normalizePhone(req.auth?.phone ?? body.customerPhone),
+          items,
+          total: round2(subtotal + deliveryFee),
+          deliveryFee,
+          mode: body.mode,
+          address: body.address ?? null,
+          distanceKm: distance,
+          paymentMethod: body.paymentMethod,
+        })
+        .returning();
+      return order;
+    });
+  } catch (err) {
+    if (!(err instanceof OutOfStockError)) throw err;
+    const [product] = await db
+      .select()
+      .from(productsTable)
+      .where(eq(productsTable.id, err.productId))
+      .limit(1);
+    res.status(409).json({ message: outOfStockMessage(product, false) });
+    return;
+  }
 
   res.status(201).json(GetOrderResponse.parse(order));
 });
@@ -243,11 +311,29 @@ router.patch<{ orderId: string }>("/orders/:orderId/status", requireAuthIfEnable
     return;
   }
 
-  const [updated] = await db
-    .update(ordersTable)
-    .set({ status: nextStatus })
-    .where(eq(ordersTable.id, order.id))
-    .returning();
+  const updated = await db.transaction(async (tx) => {
+    // Only from the status checked above: the shop and the customer may act at
+    // the same moment, and stock must go back only once.
+    const [row] = await tx
+      .update(ordersTable)
+      .set({ status: nextStatus })
+      .where(and(eq(ordersTable.id, order.id), eq(ordersTable.status, order.status)))
+      .returning();
+    if (row && nextStatus === "rejected") {
+      const taken = row.items.filter((i) => i.stockTaken);
+      for (const item of taken.sort((a, b) => (a.productId < b.productId ? -1 : 1))) {
+        await tx
+          .update(productsTable)
+          .set({ stock: sql`${productsTable.stock} + ${item.quantity}` })
+          .where(eq(productsTable.id, item.productId));
+      }
+    }
+    return row;
+  });
+  if (!updated) {
+    res.status(409).json({ message: "This order has just changed. Please look at it again." });
+    return;
+  }
 
   res.json(GetOrderResponse.parse(updated));
 });

@@ -1,37 +1,30 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
-import { Alert, Platform, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Platform, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import OrdersStaleBanner from "@/components/OrdersStaleBanner";
 import EmptyState from "@/components/ui/EmptyState";
 import { Order, useApp } from "@/context/AppContext";
+import { useToast } from "@/context/ToastContext";
 import { useColors } from "@/hooks/useColors";
-import { formatRupees, paymentLabel, shortOrderId } from "@/utils/orderUtils";
-
-const STATUS_COLORS: Record<Order["status"], string> = {
-  pending: "#FF9800",
-  accepted: "#1976D2",
-  packed: "#7B1FA2",
-  out_for_delivery: "#0097A7",
-  delivered: "#43A047",
-  rejected: "#ef4444",
-};
-
-const STATUS_LABELS: Record<Order["status"], string> = {
-  pending: "Pending",
-  accepted: "Accepted",
-  packed: "Packed",
-  out_for_delivery: "Out for Delivery",
-  delivered: "Delivered",
-  rejected: "Rejected",
-};
+import { confirm } from "@/utils/confirm";
+import {
+  STATUS_COLORS,
+  formatItemQuantity,
+  formatRupees,
+  paymentLabel,
+  shortOrderId,
+  statusLabel,
+} from "@/utils/orderUtils";
 
 export default function OrdersScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { orders, cart, addToCart, clearCart, refreshOrders } = useApp();
+  const { orders, cart, reorder, refreshOrders } = useApp();
+  const { showToast } = useToast();
+  const [reordering, setReordering] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
@@ -39,21 +32,27 @@ export default function OrdersScreen() {
   const onRefresh = async () => { setRefreshing(true); await refreshOrders(); setRefreshing(false); };
 
   const handleReorder = (order: Order) => {
-    const doReorder = () => {
-      clearCart();
-      order.items.forEach((item) => addToCart(item, { priceOverride: item.price }));
+    const doReorder = async () => {
+      setReordering(order.id);
+      const { added, unavailable } = await reorder(order);
+      setReordering(null);
+      if (added === 0) {
+        showToast("These items are not available right now", "error");
+        return;
+      }
+      if (unavailable.length > 0) {
+        showToast(`Not available as before: ${unavailable.join(", ")}`, "info");
+      }
       router.push("/cart");
     };
 
     if (cart.length > 0) {
-      Alert.alert(
-        "Replace cart?",
-        `This will clear your current cart and add items from ${order.shopName}.`,
-        [
-          { text: "Cancel", style: "cancel" },
-          { text: "Replace Cart", style: "destructive", onPress: doReorder },
-        ]
-      );
+      confirm({
+        title: "Replace cart?",
+        message: `This will clear your current cart and add items from ${order.shopName}.`,
+        confirmLabel: "Replace cart",
+        onConfirm: doReorder,
+      });
     } else {
       doReorder();
     }
@@ -91,11 +90,11 @@ export default function OrdersScreen() {
                 </View>
                 <View
                   style={[styles.statusBadge, { backgroundColor: STATUS_COLORS[order.status] + "20" }]}
-                  accessibilityLabel={`Order status: ${STATUS_LABELS[order.status]}`}
+                  accessibilityLabel={`Order status: ${statusLabel(order)}`}
                 >
                   <View style={[styles.statusDot, { backgroundColor: STATUS_COLORS[order.status] }]} />
                   <Text style={[styles.statusText, { color: STATUS_COLORS[order.status] }]}>
-                    {STATUS_LABELS[order.status]}
+                    {statusLabel(order)}
                   </Text>
                 </View>
               </View>
@@ -105,7 +104,7 @@ export default function OrdersScreen() {
               <View style={styles.items}>
                 {order.items.slice(0, 3).map((item) => (
                   <Text key={item.id} style={[styles.itemText, { color: colors.mutedForeground }]}>
-                    {item.quantity}× {item.name}
+                    {item.name} · {formatItemQuantity(item)}
                   </Text>
                 ))}
                 {order.items.length > 3 && (
@@ -127,11 +126,14 @@ export default function OrdersScreen() {
                 <TouchableOpacity
                   style={[styles.reorderBtn, { backgroundColor: colors.primary + "15", borderColor: colors.primary }]}
                   onPress={() => handleReorder(order)}
+                  disabled={reordering !== null}
                   accessibilityLabel={`Reorder from ${order.shopName}`}
                   accessibilityRole="button"
                 >
                   <Feather name="refresh-cw" size={13} color={colors.primary} />
-                  <Text style={[styles.reorderText, { color: colors.primary }]}>Reorder</Text>
+                  <Text style={[styles.reorderText, { color: colors.primary }]}>
+                    {reordering === order.id ? "Checking…" : "Reorder"}
+                  </Text>
                 </TouchableOpacity>
               </View>
 

@@ -24,12 +24,19 @@ export default function ShopDetailScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { cart, shopProducts, shops, catalogStatus, refreshShops } = useApp();
+  const { cart, shopProducts, shops, catalogStatus, refreshShops, refreshProducts } = useApp();
 
   useFocusEffect(
     useCallback(() => {
       refreshShops();
     }, [refreshShops]),
+  );
+
+  // Show what is in stock now, not when the app was started.
+  useFocusEffect(
+    useCallback(() => {
+      if (id && catalogStatus === "ready") refreshProducts(id);
+    }, [id, catalogStatus, refreshProducts]),
   );
 
   const shop = useMemo(() => shops.find((s) => s.id === id), [id, shops]);

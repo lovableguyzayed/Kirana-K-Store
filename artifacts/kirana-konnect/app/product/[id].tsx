@@ -13,16 +13,19 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import AddToCartModal from "@/components/AddToCartModal";
+import QtyControl from "@/components/QtyControl";
 import { getCategoryColor, getCategoryIcon } from "@/constants/categories";
 import { isWeightBased, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { confirmNewCart } from "@/utils/confirm";
 import { formatRupees } from "@/utils/orderUtils";
+import { isShopCurrentlyOpen } from "@/utils/shopUtils";
 
 export default function ProductDetailScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { cart, addToCart, updateQuantity, removeFromCart, shopProducts } = useApp();
+  const { cart, cartShopId, addToCart, replaceCart, updateQuantity, shopProducts, shops } = useApp();
 
   const product = useMemo(() => {
     if (!id) return undefined;
@@ -76,6 +79,25 @@ export default function ProductDetailScreen() {
     : "#10b981";
 
   const displayQty = isInCart ? (cartItem?.quantity || 0) : unitQty;
+
+  const shop = shops.find((s) => s.id === product.shopId);
+  const shopClosed = !!shop && !isShopCurrentlyOpen(shop);
+  const canAdd = product.stock > 0 && !shopClosed;
+  const addLabel = shopClosed ? "Shop is closed" : canAdd ? "Add to Cart" : "Out of Stock";
+
+  const handleAdd = () => {
+    const add = () => {
+      if (weightBased) {
+        setModalVisible(true); // replaces another shop's cart once a weight is chosen
+        return;
+      }
+      if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      const put = cartShopId && cartShopId !== product.shopId ? replaceCart : addToCart;
+      put(product, { quantity: unitQty });
+    };
+    if (cartShopId && cartShopId !== product.shopId) confirmNewCart(product.name, add);
+    else add();
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -176,8 +198,7 @@ export default function ProductDetailScreen() {
                   onPress={() => {
                     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     if (isInCart) {
-                      if ((cartItem?.quantity || 0) <= 1) removeFromCart(product.id);
-                      else updateQuantity(product.id, (cartItem?.quantity || 0) - 1);
+                      updateQuantity(product.id, displayQty - 1);
                     } else {
                       setUnitQty((q) => Math.max(1, q - 1));
                     }
@@ -187,11 +208,17 @@ export default function ProductDetailScreen() {
                 </TouchableOpacity>
                 <Text style={[styles.qtyNum, { color: colors.foreground }]}>{displayQty}</Text>
                 <TouchableOpacity
-                  style={[styles.qtyBtn, { borderColor: colors.border, backgroundColor: colors.muted }]}
+                  style={[
+                    styles.qtyBtn,
+                    { borderColor: colors.border, backgroundColor: colors.muted, opacity: displayQty >= product.stock ? 0.3 : 1 },
+                  ]}
+                  disabled={displayQty >= product.stock}
+                  accessibilityLabel="More"
+                  accessibilityRole="button"
                   onPress={() => {
                     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                     if (isInCart) {
-                      updateQuantity(product.id, (cartItem?.quantity || 0) + 1);
+                      updateQuantity(product.id, displayQty + 1);
                     } else {
                       setUnitQty((q) => q + 1);
                     }
@@ -241,14 +268,14 @@ export default function ProductDetailScreen() {
                 <Text style={[styles.totalPrice, { color: colors.foreground }]}>₹{product.price}/{product.unit}</Text>
               </View>
               <TouchableOpacity
-                style={[styles.addCartBtn, { backgroundColor: product.stock > 0 ? colors.primary : colors.mutedForeground }]}
-                onPress={() => product.stock > 0 && setModalVisible(true)}
-                disabled={product.stock === 0}
+                style={[styles.addCartBtn, { backgroundColor: canAdd ? colors.primary : colors.mutedForeground }]}
+                onPress={handleAdd}
+                accessibilityLabel={addLabel}
+                accessibilityRole="button"
+                disabled={!canAdd}
               >
                 <Feather name="shopping-cart" size={16} color="#fff" />
-                <Text style={styles.addCartText}>
-                  {product.stock === 0 ? "Out of Stock" : "Add to Cart"}
-                </Text>
+                <Text style={styles.addCartText}>{addLabel}</Text>
               </TouchableOpacity>
             </>
           )
@@ -259,38 +286,17 @@ export default function ProductDetailScreen() {
               <Text style={[styles.totalPrice, { color: colors.foreground }]}>{formatRupees(product.price * displayQty)}</Text>
             </View>
             {isInCart ? (
-              <View style={[styles.inCartControls, { borderColor: colors.primary }]}>
-                <TouchableOpacity
-                  style={styles.inCartBtn}
-                  onPress={() => {
-                    if ((cartItem?.quantity || 0) <= 1) removeFromCart(product.id);
-                    else updateQuantity(product.id, (cartItem?.quantity || 0) - 1);
-                  }}
-                >
-                  <Feather name="minus" size={18} color={colors.primary} />
-                </TouchableOpacity>
-                <Text style={[styles.inCartQty, { color: colors.primary }]}>{cartItem?.quantity}</Text>
-                <TouchableOpacity
-                  style={styles.inCartBtn}
-                  onPress={() => updateQuantity(product.id, (cartItem?.quantity || 0) + 1)}
-                >
-                  <Feather name="plus" size={18} color={colors.primary} />
-                </TouchableOpacity>
-              </View>
+              cartItem && <QtyControl item={cartItem} />
             ) : (
               <TouchableOpacity
-                style={[styles.addCartBtn, { backgroundColor: product.stock > 0 ? colors.primary : colors.mutedForeground }]}
-                onPress={() => {
-                  if (product.stock === 0) return;
-                  if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  for (let i = 0; i < unitQty; i++) addToCart(product);
-                }}
-                disabled={product.stock === 0}
+                style={[styles.addCartBtn, { backgroundColor: canAdd ? colors.primary : colors.mutedForeground }]}
+                onPress={handleAdd}
+                accessibilityLabel={addLabel}
+                accessibilityRole="button"
+                disabled={!canAdd}
               >
                 <Feather name="shopping-cart" size={16} color="#fff" />
-                <Text style={styles.addCartText}>
-                  {product.stock === 0 ? "Out of Stock" : "Add to Cart"}
-                </Text>
+                <Text style={styles.addCartText}>{addLabel}</Text>
               </TouchableOpacity>
             )}
           </>
@@ -470,18 +476,6 @@ const styles = StyleSheet.create({
   },
   addCartText: {
     color: "#fff", fontSize: 14, fontWeight: "700", fontFamily: "Inter_700Bold",
-  },
-  inCartControls: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 2,
-    borderRadius: 14,
-    overflow: "hidden",
-  },
-  inCartBtn: { paddingHorizontal: 16, paddingVertical: 10 },
-  inCartQty: {
-    fontSize: 17, fontWeight: "700", fontFamily: "Inter_700Bold",
-    minWidth: 30, textAlign: "center",
   },
   notFound: {
     flex: 1, alignItems: "center", justifyContent: "center", gap: 12,

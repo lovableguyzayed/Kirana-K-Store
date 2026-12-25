@@ -1,6 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import React, { useMemo, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -41,8 +42,13 @@ export default function InventoryScreen() {
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
   const bottomPad = insets.bottom + (Platform.OS === "web" ? 84 : 0);
 
-  const { shopProducts, addProduct, updateProduct, deleteProduct, toggleProductActive, currentUser } = useApp();
+  const { shopProducts, addProduct, updateProduct, deleteProduct, toggleProductActive, refreshInventory, currentUser } = useApp();
   const shopId = currentUser?.shopId ?? "s1";
+  useFocusEffect(
+    useCallback(() => {
+      refreshInventory(shopId);
+    }, [refreshInventory, shopId]),
+  );
   const products = (shopProducts[shopId] ?? []) as Product[];
 
   const { showToast } = useToast();
@@ -117,7 +123,10 @@ export default function InventoryScreen() {
     setSaving(true);
     try {
       if (editProduct) {
-        await updateProduct(shopId, editProduct.id, fields);
+        // Orders lower the stock while this form is open, so send it only if
+        // the shopkeeper changed it.
+        const { stock: _unchanged, ...rest } = fields;
+        await updateProduct(shopId, editProduct.id, stock === editProduct.stock ? rest : fields);
         showToast(`${name} updated`);
       } else {
         await addProduct(shopId, { ...fields, isActive: true });

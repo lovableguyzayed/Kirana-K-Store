@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import OrdersStaleBanner from "@/components/OrdersStaleBanner";
 import { Order, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { confirm } from "@/utils/confirm";
 import { formatItemQuantity, formatRupees, paymentLabel, shortOrderId } from "@/utils/orderUtils";
 import { formatDistance } from "@/utils/shopUtils";
 
@@ -102,16 +103,25 @@ export default function ShopkeeperOrders() {
     updateOrderStatus(order.id, "accepted");
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
-  const handleReject = (order: Order) => {
-    updateOrderStatus(order.id, "rejected");
-    if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+  const handleCancel = (order: Order) => {
+    const isNew = order.status === "pending";
+    confirm({
+      title: isNew ? "Reject this order?" : "Cancel this order?",
+      message: `${order.customerPhone ? "Call the customer first if you can. " : ""}They will see that the order is cancelled. This cannot be undone.`,
+      confirmLabel: isNew ? "Reject" : "Cancel order",
+      onConfirm: () => {
+        updateOrderStatus(order.id, "rejected");
+        if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      },
+    });
   };
   const handlePack = (order: Order) => {
     updateOrderStatus(order.id, "packed");
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   };
   const handleReady = (order: Order) => {
-    updateOrderStatus(order.id, order.mode === "delivery" ? "out_for_delivery" : "delivered");
+    // For a pickup order this status means "ready for pickup".
+    updateOrderStatus(order.id, "out_for_delivery");
     if (Platform.OS !== "web") Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   };
   const handleDeliver = (order: Order) => {
@@ -154,7 +164,7 @@ export default function ShopkeeperOrders() {
                 <View style={styles.actionBtns}>
                   <TouchableOpacity
                     style={[styles.rejectBtn, { borderColor: colors.destructive }]}
-                    onPress={() => handleReject(order)}
+                    onPress={() => handleCancel(order)}
                     accessibilityLabel="Reject order"
                     accessibilityRole="button"
                   >
@@ -212,7 +222,7 @@ export default function ShopkeeperOrders() {
                     >
                       <Feather name={order.mode === "delivery" ? "truck" : "check-circle"} size={14} color="#fff" />
                       <Text style={styles.statusBtnText}>
-                        {order.mode === "delivery" ? "Out for Delivery" : "Mark Ready"}
+                        {order.mode === "delivery" ? "Out for Delivery" : "Ready for Pickup"}
                       </Text>
                     </TouchableOpacity>
                   )}
@@ -220,14 +230,24 @@ export default function ShopkeeperOrders() {
                     <TouchableOpacity
                       style={[styles.statusBtn, { backgroundColor: colors.success }]}
                       onPress={() => handleDeliver(order)}
-                      accessibilityLabel="Mark as delivered"
+                      accessibilityLabel={order.mode === "delivery" ? "Mark as delivered" : "Mark as collected"}
                       accessibilityRole="button"
                     >
                       <Feather name="check-circle" size={14} color="#fff" />
-                      <Text style={styles.statusBtnText}>Mark Delivered</Text>
+                      <Text style={styles.statusBtnText}>
+                        {order.mode === "delivery" ? "Mark Delivered" : "Customer Collected"}
+                      </Text>
                     </TouchableOpacity>
                   )}
                 </View>
+                <TouchableOpacity
+                  style={styles.cancelLink}
+                  onPress={() => handleCancel(order)}
+                  accessibilityLabel="Cancel this order"
+                  accessibilityRole="button"
+                >
+                  <Text style={[styles.rejectText, { color: colors.destructive }]}>Cancel order</Text>
+                </TouchableOpacity>
               </View>
             ))}
           </View>
@@ -315,6 +335,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   acceptText: { color: "#fff", fontSize: 14, fontWeight: "700", fontFamily: "Inter_700Bold" },
+  cancelLink: { minHeight: 44, alignItems: "center", justifyContent: "center" },
   statusRow: { flexDirection: "row" },
   statusBtn: {
     flexDirection: "row",
