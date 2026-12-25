@@ -19,6 +19,7 @@ import type {
 import type {
   ApiErrorResponse,
   AppConfig,
+  DeletionRequest,
   HealthStatus,
   ListOrdersParams,
   Order,
@@ -1546,4 +1547,242 @@ export const useDeleteProduct = <
   TContext
 > => {
   return useMutation(getDeleteProductMutationOptions(options));
+};
+
+/**
+ * @summary Whether the caller asked for their account to be deleted
+ */
+export const getGetDeletionRequestUrl = () => {
+  return `/api/me/deletion-request`;
+};
+
+export const getDeletionRequest = async (
+  options?: RequestInit,
+): Promise<DeletionRequest> => {
+  return customFetch<DeletionRequest>(getGetDeletionRequestUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetDeletionRequestQueryKey = () => {
+  return [`/api/me/deletion-request`] as const;
+};
+
+export const getGetDeletionRequestQueryOptions = <
+  TData = Awaited<ReturnType<typeof getDeletionRequest>>,
+  TError = ErrorType<ApiErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDeletionRequest>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetDeletionRequestQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getDeletionRequest>>
+  > = ({ signal }) => getDeletionRequest({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getDeletionRequest>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetDeletionRequestQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getDeletionRequest>>
+>;
+export type GetDeletionRequestQueryError = ErrorType<ApiErrorResponse>;
+
+/**
+ * @summary Whether the caller asked for their account to be deleted
+ */
+
+export function useGetDeletionRequest<
+  TData = Awaited<ReturnType<typeof getDeletionRequest>>,
+  TError = ErrorType<ApiErrorResponse>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getDeletionRequest>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetDeletionRequestQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * Records the request; the data is deleted after checking with the person
+ * @summary Ask for the caller's account to be deleted
+ */
+export const getRequestDeletionUrl = () => {
+  return `/api/me/deletion-request`;
+};
+
+export const requestDeletion = async (
+  options?: RequestInit,
+): Promise<DeletionRequest> => {
+  return customFetch<DeletionRequest>(getRequestDeletionUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRequestDeletionMutationOptions = <
+  TError = ErrorType<ApiErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestDeletion>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestDeletion>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["requestDeletion"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestDeletion>>,
+    void
+  > = () => {
+    return requestDeletion(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RequestDeletionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestDeletion>>
+>;
+
+export type RequestDeletionMutationError = ErrorType<ApiErrorResponse>;
+
+/**
+ * @summary Ask for the caller's account to be deleted
+ */
+export const useRequestDeletion = <
+  TError = ErrorType<ApiErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestDeletion>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof requestDeletion>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getRequestDeletionMutationOptions(options));
+};
+
+/**
+ * @summary Withdraw the request and keep the account
+ */
+export const getWithdrawDeletionRequestUrl = () => {
+  return `/api/me/deletion-request`;
+};
+
+export const withdrawDeletionRequest = async (
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getWithdrawDeletionRequestUrl(), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getWithdrawDeletionRequestMutationOptions = <
+  TError = ErrorType<ApiErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof withdrawDeletionRequest>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof withdrawDeletionRequest>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["withdrawDeletionRequest"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof withdrawDeletionRequest>>,
+    void
+  > = () => {
+    return withdrawDeletionRequest(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type WithdrawDeletionRequestMutationResult = NonNullable<
+  Awaited<ReturnType<typeof withdrawDeletionRequest>>
+>;
+
+export type WithdrawDeletionRequestMutationError = ErrorType<ApiErrorResponse>;
+
+/**
+ * @summary Withdraw the request and keep the account
+ */
+export const useWithdrawDeletionRequest = <
+  TError = ErrorType<ApiErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof withdrawDeletionRequest>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof withdrawDeletionRequest>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getWithdrawDeletionRequestMutationOptions(options));
 };

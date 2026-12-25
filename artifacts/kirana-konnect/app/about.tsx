@@ -14,28 +14,15 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
+import { PRIVACY_URL } from "@/utils/api";
 
-const PRIVACY_SECTIONS = [
-  {
-    title: "Information We Collect",
-    body: "We collect your mobile number for authentication, your saved delivery addresses, and your order history to provide the Kirana Konnect service. Location data is used only to show nearby stores and is never stored on our servers.",
-  },
-  {
-    title: "How We Use Your Data",
-    body: "Your data is used solely to power the Kirana Konnect experience — showing you relevant stores, processing orders, and providing customer support. We do not sell your personal data to third parties.",
-  },
-  {
-    title: "Data Storage",
-    body: "Order history and preferences are stored locally on your device using secure AsyncStorage. Authentication tokens are stored securely and expire after 30 days of inactivity.",
-  },
-  {
-    title: "Your Rights",
-    body: "You may request deletion of your account and all associated data at any time by contacting support@kiranakonnect.in. Data deletion is processed within 30 days.",
-  },
-  {
-    title: "Contact",
-    body: "Questions about privacy? Reach us at privacy@kiranakonnect.in or call our toll-free number +91 1800-XXX-XXXX.",
-  },
+/** In short; the full policy is the web page behind the button. */
+const PRIVACY_POINTS = [
+  "We store your mobile number and your orders. For home delivery also the address and its distance from the shop.",
+  "The shop you order from sees your number, order and address, so that it can deliver.",
+  "Your saved addresses stay on this phone.",
+  "We do not sell your information. The app has no ads and no tracking.",
+  "You can ask us to delete your account at the bottom of your Profile or Dashboard.",
 ];
 
 export default function AboutScreen() {
@@ -89,37 +76,22 @@ export default function AboutScreen() {
 
         <Text style={[styles.sectionTitle, { color: colors.foreground, paddingHorizontal: 4 }]}>Privacy Policy</Text>
 
-        {PRIVACY_SECTIONS.map((s, i) => (
-          <View key={i} style={[styles.privacyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.privacyHeader}>
-              <View style={[styles.privacyNumBadge, { backgroundColor: colors.primary }]}>
-                <Text style={styles.privacyNum}>{i + 1}</Text>
-              </View>
-              <Text style={[styles.privacySectionTitle, { color: colors.foreground }]}>{s.title}</Text>
-            </View>
-            <Text style={[styles.privacyBody, { color: colors.mutedForeground }]}>{s.body}</Text>
-          </View>
-        ))}
-
-        <View style={[styles.linksCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          {[
-            { label: "Terms of Service", icon: "file-text" },
-            { label: "Cookie Policy", icon: "shield" },
-            { label: "Open Source Licences", icon: "code" },
-          ].map((item, i, arr) => (
-            <View key={item.label}>
-              {i > 0 && <View style={[styles.divider, { backgroundColor: colors.border }]} />}
-              <TouchableOpacity
-                style={styles.linkRow}
-                accessibilityLabel={item.label}
-                accessibilityRole="link"
-              >
-                <Feather name={item.icon as any} size={16} color={colors.mutedForeground} />
-                <Text style={[styles.linkText, { color: colors.foreground }]}>{item.label}</Text>
-                <Feather name="external-link" size={14} color={colors.mutedForeground} />
-              </TouchableOpacity>
+        <View style={[styles.privacyCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          {PRIVACY_POINTS.map((point) => (
+            <View key={point} style={styles.point}>
+              <Feather name="check" size={16} color={colors.primary} style={styles.pointIcon} />
+              <Text style={[styles.pointText, { color: colors.foreground }]}>{point}</Text>
             </View>
           ))}
+          <TouchableOpacity
+            style={[styles.policyBtn, { backgroundColor: colors.primary }]}
+            onPress={() => Linking.openURL(PRIVACY_URL)}
+            accessibilityLabel="Read the full privacy policy"
+            accessibilityRole="link"
+          >
+            <Text style={styles.policyBtnText}>Read the full policy</Text>
+            <Feather name="external-link" size={16} color="#fff" />
+          </TouchableOpacity>
         </View>
 
         <Text style={[styles.copyright, { color: colors.mutedForeground }]}>
@@ -165,23 +137,18 @@ const styles = StyleSheet.create({
   missionCard: { borderRadius: 14, borderWidth: 1, padding: 16, gap: 10 },
   sectionTitle: { fontSize: 16, fontWeight: "700", fontFamily: "Inter_700Bold" },
   missionText: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 21 },
-  privacyCard: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 10 },
-  privacyHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
-  privacyNumBadge: {
-    width: 24, height: 24, borderRadius: 12,
-    alignItems: "center", justifyContent: "center",
-  },
-  privacyNum: { color: "#fff", fontSize: 12, fontWeight: "700", fontFamily: "Inter_700Bold" },
-  privacySectionTitle: { fontSize: 14, fontWeight: "700", fontFamily: "Inter_700Bold", flex: 1 },
-  privacyBody: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 20 },
-  linksCard: { borderRadius: 14, borderWidth: 1, overflow: "hidden" },
-  divider: { height: 1 },
-  linkRow: {
+  privacyCard: { borderRadius: 14, borderWidth: 1, padding: 16, gap: 12 },
+  point: { flexDirection: "row", gap: 10 },
+  pointIcon: { marginTop: 3 },
+  pointText: { flex: 1, fontSize: 15, fontFamily: "Inter_400Regular", lineHeight: 22 },
+  policyBtn: {
+    minHeight: 48,
+    borderRadius: 12,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    padding: 14,
+    justifyContent: "center",
+    gap: 8,
   },
-  linkText: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular" },
+  policyBtnText: { color: "#fff", fontSize: 15, fontWeight: "700", fontFamily: "Inter_700Bold" },
   copyright: { fontSize: 12, fontFamily: "Inter_400Regular", textAlign: "center", paddingBottom: 8 },
 });

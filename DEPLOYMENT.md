@@ -363,7 +363,7 @@ Before announcing the app publicly:
       Arrives with shopkeeper registration.
 - [x] **RLS enabled** on all database tables (see 1.6). Storage buckets, once
       used, need their own policies.
-- [x] **Rate limiting** — 300 requests / 15 min per IP on `/api`. OTP sends
+- [x] **Rate limiting** — 3000 reads and 300 writes / 15 min per IP on `/api`. OTP sends
       go straight to Supabase Auth, whose own limits apply (Authentication →
       Rate Limits) — tighten them there to control SMS spend.
 - [ ] **Input validation** — parse every request body with the Zod schemas
@@ -382,8 +382,13 @@ Before announcing the app publicly:
 - [ ] **Payments** — "UPI" in checkout is currently a label, not an
       integration. For real UPI collection use Razorpay/Cashfree/PhonePe;
       COD needs no integration.
-- [ ] **Legal** — privacy policy + terms URLs (required by Play/App Store),
-      and a support email.
+- [ ] **Legal** — set `SUPPORT_EMAIL` on Render. The privacy policy is at
+      `https://<your-service>.onrender.com/privacy`, and `/privacy#delete` is
+      the account deletion link the Play Store asks for. The text is in
+      `artifacts/api-server/src/routes/privacy.ts`; have a lawyer check it.
+- [ ] **Deletion requests** — look at the `deletion_requests` table every week
+      and carry them out within 30 days: see
+      [Delete an account](#delete-an-account).
 
 ### Back up before a database change
 
@@ -425,6 +430,62 @@ select id, name, address, lat, lng, rating, open_time, close_time, is_open,
 from backup_20261224.shops
 on conflict (id) do nothing;
 ```
+
+### Delete an account
+
+People ask for this in the app, which adds their number to the
+`deletion_requests` table, or by email.
+
+1. Supabase → **Table Editor** → `deletion_requests` shows who asked and when.
+2. **Call that number and check that the person asked for it.** Until login is
+   verified by SMS, anyone can ask in someone else's name.
+3. Supabase → **SQL Editor** → New query. Paste this, put the 10-digit number
+   in the third line, and Run. **It cannot be undone.**
+
+   ```sql
+   do $$
+   declare
+     p text := '0000000000';
+     s text;
+   begin
+     if p !~ '^[1-9][0-9]{9}$' then
+       raise exception 'Write the 10-digit number in the third line';
+     end if;
+     if exists (
+       select 1 from public.orders o join public.shops h on h.id = o.shop_id
+       where (o.customer_phone = p or h.owner_phone = p)
+         and o.status not in ('delivered', 'rejected')
+     ) then
+       raise exception 'This number has orders in progress. Finish or cancel them first.';
+     end if;
+
+     update public.orders set distance_km = null where customer_phone = p;
+
+     -- The live tables and every backup copy.
+     for s in select nspname from pg_namespace where nspname = 'public' or nspname like 'backup\_%' loop
+       if to_regclass(format('%I.orders', s)) is not null then
+         execute format('update %I.orders set customer_phone = ''deleted'', address = null where customer_phone = $1', s) using p;
+       end if;
+       if to_regclass(format('%I.products', s)) is not null then
+         execute format('delete from %I.products where shop_id in (select id from public.shops where owner_phone = $1)', s) using p;
+       end if;
+     end loop;
+     for s in select nspname from pg_namespace where nspname = 'public' or nspname like 'backup\_%' loop
+       if to_regclass(format('%I.shops', s)) is not null then
+         execute format('update %I.shops set name = ''Deleted shop'', address = ''-'', lat = 0, lng = 0, image = null, is_open = false, owner_name = null, owner_phone = ''deleted:'' || id where owner_phone = $1', s) using p;
+       end if;
+     end loop;
+
+     if to_regclass('public.push_tokens') is not null then
+       delete from public.push_tokens where phone = p;
+     end if;
+     delete from public.deletion_requests where phone = p;
+   end $$;
+   ```
+
+   "Success. No rows returned" means it is done.
+4. If login by SMS is on, also delete the number under **Authentication →
+   Users**. Delete it from any CSV files you exported.
 
 ---
 

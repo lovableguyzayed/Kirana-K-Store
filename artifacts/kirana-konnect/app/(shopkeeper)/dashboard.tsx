@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import AccountLinks from "@/components/AccountLinks";
 import CatalogStatus from "@/components/CatalogStatus";
 import OrdersStaleBanner from "@/components/OrdersStaleBanner";
 import ShopControls from "@/components/ShopControls";
@@ -174,6 +175,8 @@ export default function ShopkeeperDashboard() {
             ))
           )}
         </View>
+
+        <AccountLinks />
       </ScrollView>
     </View>
   );

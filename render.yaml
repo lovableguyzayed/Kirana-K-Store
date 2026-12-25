@@ -35,6 +35,10 @@ services:
       # only to show them while testing; no data is deleted either way.
       - key: SHOW_DEMO_SHOPS
         value: "false"
+      # Email shown to customers in the app and in the privacy policy. Everyone
+      # can see it. Set in the dashboard.
+      - key: SUPPORT_EMAIL
+        sync: false
       # Comma-separated list of origins allowed by CORS, e.g.
       # "https://app.yourdomain.com,https://kirana-web.onrender.com".
       # Leave unset to allow all origins (fine while testing, not for production).

@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { GetAppConfigResponse, HealthCheckResponse } from "@workspace/api-zod";
+import { supportEmail } from "../lib/supportEmail";
 
 const router: IRouter = Router();
 
@@ -9,9 +10,15 @@ router.get("/healthz", (_req, res) => {
 });
 
 // Tells the app whether real phone login is enforced. While it isn't, the
-// app lets people continue without an OTP (e.g. before SMS is set up).
+// app lets people continue without an OTP (e.g. before SMS is set up). Also
+// carries the support email, so that it can change without an app update.
 router.get("/config", (_req, res) => {
-  res.json(GetAppConfigResponse.parse({ requireAuth: process.env["REQUIRE_AUTH"] === "true" }));
+  res.json(
+    GetAppConfigResponse.parse({
+      requireAuth: process.env["REQUIRE_AUTH"] === "true",
+      supportEmail: supportEmail(),
+    }),
+  );
 });
 
 // Ops-only endpoint (not part of the client API spec): proves the server can

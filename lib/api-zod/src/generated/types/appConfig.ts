@@ -9,4 +9,6 @@
 export interface AppConfig {
   /** When true, a verified phone login is required; when false the app may offer demo sign-in */
   requireAuth: boolean;
+  /** Address customers can write to; null while none is set up */
+  supportEmail: string | null;
 }

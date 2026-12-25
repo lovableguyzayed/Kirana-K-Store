@@ -25,6 +25,10 @@ export const GetAppConfigResponse = zod.object({
     .describe(
       "When true, a verified phone login is required; when false the app may offer demo sign-in",
     ),
+  supportEmail: zod
+    .string()
+    .nullable()
+    .describe("Address customers can write to; null while none is set up"),
 });
 
 /**
@@ -539,4 +543,29 @@ export const UpdateProductResponse = zod.object({
  */
 export const DeleteProductParams = zod.object({
   productId: zod.coerce.string(),
+});
+
+/**
+ * @summary Whether the caller asked for their account to be deleted
+ */
+export const GetDeletionRequestResponse = zod.object({
+  requestedAt: zod.coerce
+    .date()
+    .nullable()
+    .describe(
+      "When the caller asked for their account to be deleted; null if they did not",
+    ),
+});
+
+/**
+ * Records the request; the data is deleted after checking with the person
+ * @summary Ask for the caller's account to be deleted
+ */
+export const RequestDeletionResponse = zod.object({
+  requestedAt: zod.coerce
+    .date()
+    .nullable()
+    .describe(
+      "When the caller asked for their account to be deleted; null if they did not",
+    ),
 });

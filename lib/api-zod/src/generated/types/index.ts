@@ -8,6 +8,7 @@
 
 export * from "./apiErrorResponse";
 export * from "./appConfig";
+export * from "./deletionRequest";
 export * from "./healthStatus";
 export * from "./listOrdersParams";
 export * from "./order";

@@ -8,6 +8,13 @@
 export interface AppConfig {
   /** When true, a verified phone login is required; when false the app may offer demo sign-in */
   requireAuth: boolean;
+  /** Address customers can write to; null while none is set up */
+  supportEmail: string | null;
+}
+
+export interface DeletionRequest {
+  /** When the caller asked for their account to be deleted; null if they did not */
+  requestedAt: string | null;
 }
 
 export interface RegisterShopRequest {

@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import AccountLinks from "@/components/AccountLinks";
 import AddressForm from "@/components/AddressForm";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
@@ -148,52 +149,7 @@ export default function ProfileScreen() {
           )}
         </View>
 
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>App Settings</Text>
-          {[
-            { icon: "bell", label: "Notifications", value: "On" },
-            { icon: "map-pin", label: "Location", value: "Always" },
-            { icon: "globe", label: "Language", value: "English" },
-          ].map((item, idx, arr) => (
-            <View key={item.label}>
-              {idx > 0 && <View style={[styles.divider, { backgroundColor: colors.border }]} />}
-              <TouchableOpacity
-                style={styles.settingRow}
-                accessibilityLabel={item.label}
-                accessibilityRole="button"
-              >
-                <Feather name={item.icon as any} size={17} color={colors.mutedForeground} />
-                <Text style={[styles.settingLabel, { color: colors.foreground }]}>{item.label}</Text>
-                <Text style={[styles.settingValue, { color: colors.mutedForeground }]}>{item.value}</Text>
-                <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
-              </TouchableOpacity>
-            </View>
-          ))}
-        </View>
-
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <TouchableOpacity
-            style={[styles.settingRow]}
-            onPress={() => router.push("/help")}
-            accessibilityLabel="Help and Support"
-            accessibilityRole="button"
-          >
-            <Feather name="help-circle" size={17} color={colors.mutedForeground} />
-            <Text style={[styles.settingLabel, { color: colors.foreground }]}>Help & Support</Text>
-            <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
-          </TouchableOpacity>
-          <View style={[styles.divider, { backgroundColor: colors.border }]} />
-          <TouchableOpacity
-            style={styles.settingRow}
-            onPress={() => router.push("/about")}
-            accessibilityLabel="Privacy Policy"
-            accessibilityRole="button"
-          >
-            <Feather name="shield" size={17} color={colors.mutedForeground} />
-            <Text style={[styles.settingLabel, { color: colors.foreground }]}>Privacy & About</Text>
-            <Feather name="chevron-right" size={15} color={colors.mutedForeground} />
-          </TouchableOpacity>
-        </View>
+        <AccountLinks />
 
         <TouchableOpacity
           style={[styles.logoutBtn, { backgroundColor: "#C62828" + "15", borderColor: "#C62828" + "40" }]}
@@ -281,14 +237,6 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   addAddressText: { fontSize: 13, fontWeight: "600", fontFamily: "Inter_600SemiBold" },
-  settingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 2,
-  },
-  settingLabel: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular" },
-  settingValue: { fontSize: 13, fontFamily: "Inter_400Regular" },
   logoutBtn: {
     flexDirection: "row",
     alignItems: "center",

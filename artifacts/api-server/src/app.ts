@@ -3,6 +3,7 @@ import cors from "cors";
 import rateLimit from "express-rate-limit";
 import pinoHttp from "pino-http";
 import router from "./routes";
+import privacyRouter from "./routes/privacy";
 import { attachAuth } from "./middlewares/auth";
 import { logger } from "./lib/logger";
 
@@ -52,6 +53,7 @@ app.use("/api", perIpLimit(3000, (req) => !isRead(req)), perIpLimit(300, isRead)
 app.use(attachAuth);
 
 app.use("/api", router);
+app.use(privacyRouter); // a web page, so not under /api
 
 // Express 5 forwards rejected handler promises here; respond with JSON
 // instead of the default HTML error page.

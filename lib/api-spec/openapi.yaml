@@ -16,6 +16,8 @@ tags:
     description: Product catalog
   - name: orders
     description: Order placement and lifecycle
+  - name: account
+    description: The signed-in person's account
 paths:
   /healthz:
     get:
@@ -520,6 +522,55 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+  /me/deletion-request:
+    get:
+      operationId: getDeletionRequest
+      tags: [account]
+      summary: Whether the caller asked for their account to be deleted
+      responses:
+        "200":
+          description: The request, if any
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletionRequest"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+    post:
+      operationId: requestDeletion
+      tags: [account]
+      summary: Ask for the caller's account to be deleted
+      description: Records the request; the data is deleted after checking with the person
+      responses:
+        "200":
+          description: The request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletionRequest"
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+    delete:
+      operationId: withdrawDeletionRequest
+      tags: [account]
+      summary: Withdraw the request and keep the account
+      responses:
+        "204":
+          description: No request remains
+        "401":
+          description: Not signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
 components:
   schemas:
     AppConfig:
@@ -528,8 +579,23 @@ components:
         requireAuth:
           type: boolean
           description: When true, a verified phone login is required; when false the app may offer demo sign-in
+        supportEmail:
+          type: string
+          nullable: true
+          description: Address customers can write to; null while none is set up
       required:
         - requireAuth
+        - supportEmail
+    DeletionRequest:
+      type: object
+      properties:
+        requestedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the caller asked for their account to be deleted; null if they did not
+      required:
+        - requestedAt
     RegisterShopRequest:
       type: object
       properties:

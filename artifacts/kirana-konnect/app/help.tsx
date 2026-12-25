@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
 import {
+  Linking,
   Platform,
   ScrollView,
   StyleSheet,
@@ -12,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
+import { useSupportEmail } from "@/hooks/useSupportEmail";
 
 const FAQS = [
   {
@@ -39,6 +41,10 @@ const FAQS = [
     a: "On the login screen, toggle to 'Login as Shopkeeper'. Create your account, and you can immediately add your inventory and start receiving orders.",
   },
   {
+    q: "How do I delete my account?",
+    a: "Tap 'Delete my account' at the bottom of your Profile, or of the Dashboard if you have a shop. We contact you on your number to check that it is you, then delete your data within 30 days.",
+  },
+  {
     q: "The app is not loading — what should I do?",
     a: "Check your internet connection. If the problem persists, close and reopen the app. You can also try logging out and logging back in.",
   },
@@ -47,6 +53,7 @@ const FAQS = [
 export default function HelpScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const email = useSupportEmail();
   const [expanded, setExpanded] = useState<number | null>(null);
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
@@ -68,22 +75,22 @@ export default function HelpScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: bottomPad + 24 }}>
-        <View style={[styles.contactCard, { backgroundColor: colors.primary + "10", borderColor: colors.primary + "25" }]}>
-          <Feather name="message-circle" size={28} color={colors.primary} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.contactTitle, { color: colors.foreground }]}>Contact Us</Text>
-            <Text style={[styles.contactSub, { color: colors.mutedForeground }]}>
-              We typically reply within 2 hours
-            </Text>
-          </View>
+        {email ? (
           <TouchableOpacity
-            style={[styles.chatBtn, { backgroundColor: colors.primary }]}
-            accessibilityLabel="Start chat"
-            accessibilityRole="button"
+            style={[styles.contactCard, { backgroundColor: colors.primary + "10", borderColor: colors.primary + "25" }]}
+            onPress={() => Linking.openURL(`mailto:${email}`)}
+            accessibilityLabel={`Email us at ${email}`}
+            accessibilityRole="link"
           >
-            <Text style={styles.chatBtnText}>Chat</Text>
+            <Feather name="mail" size={26} color={colors.primary} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.contactTitle, { color: colors.foreground }]}>Email us</Text>
+              <Text style={[styles.contactEmail, { color: colors.primary }]} selectable>
+                {email}
+              </Text>
+            </View>
           </TouchableOpacity>
-        </View>
+        ) : null}
 
         <Text style={[styles.faqTitle, { color: colors.foreground }]}>Frequently Asked Questions</Text>
 
@@ -109,21 +116,6 @@ export default function HelpScreen() {
             )}
           </TouchableOpacity>
         ))}
-
-        <View style={[styles.supportCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.supportTitle, { color: colors.foreground }]}>Other ways to reach us</Text>
-          {[
-            { icon: "mail", label: "support@kiranakonnect.in" },
-            { icon: "phone", label: "+91 1800-XXX-XXXX (Toll-free)" },
-          ].map((item, i) => (
-            <View key={i} style={styles.supportRow}>
-              <View style={[styles.supportIcon, { backgroundColor: colors.muted }]}>
-                <Feather name={item.icon as any} size={16} color={colors.primary} />
-              </View>
-              <Text style={[styles.supportText, { color: colors.foreground }]}>{item.label}</Text>
-            </View>
-          ))}
-        </View>
       </ScrollView>
     </View>
   );
@@ -150,13 +142,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   contactTitle: { fontSize: 15, fontWeight: "700", fontFamily: "Inter_700Bold" },
-  contactSub: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
-  chatBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  chatBtnText: { color: "#fff", fontSize: 13, fontWeight: "700", fontFamily: "Inter_700Bold" },
+  contactEmail: { fontSize: 15, fontFamily: "Inter_400Regular", marginTop: 2 },
   faqTitle: { fontSize: 16, fontWeight: "700", fontFamily: "Inter_700Bold" },
   faqCard: {
     borderRadius: 14,
@@ -167,14 +153,4 @@ const styles = StyleSheet.create({
   faqHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
   faqQ: { fontSize: 14, fontWeight: "600", fontFamily: "Inter_600SemiBold", lineHeight: 20 },
   faqA: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 20 },
-  supportCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
-    gap: 12,
-  },
-  supportTitle: { fontSize: 15, fontWeight: "700", fontFamily: "Inter_700Bold" },
-  supportRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  supportIcon: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  supportText: { fontSize: 13, fontFamily: "Inter_400Regular" },
 });

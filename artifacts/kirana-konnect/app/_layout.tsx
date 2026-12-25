@@ -18,12 +18,11 @@ import { setAuthTokenGetter, setBaseUrl } from "@workspace/api-client-react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AppProvider } from "@/context/AppContext";
 import { ToastProvider } from "@/context/ToastContext";
+import { API_URL } from "@/utils/api";
 import { supabase } from "@/utils/supabase";
 
-// Point generated API hooks at the deployed backend. EXPO_PUBLIC_API_URL is
-// baked into the bundle at build time; the production Render URL is the
-// default so every build talks to the live backend out of the box.
-setBaseUrl(process.env.EXPO_PUBLIC_API_URL ?? "https://kirana-k-store.onrender.com");
+// Point generated API hooks at the deployed backend.
+setBaseUrl(API_URL);
 
 // Attach the Supabase session token to every API request. Returns null until
 // the user signs in, in which case no Authorization header is sent.

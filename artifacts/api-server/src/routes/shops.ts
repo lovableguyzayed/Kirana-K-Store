@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { asc, and, eq, isNotNull } from "drizzle-orm";
+import { asc, and, eq, isNotNull, isNull, notLike, or } from "drizzle-orm";
 import { db, productsTable, shopsTable } from "@workspace/db";
 import {
   GetMyShopResponse,
@@ -21,7 +21,13 @@ router.get("/shops", async (_req, res) => {
   const shops = await db
     .select()
     .from(shopsTable)
-    .where(demoShopsVisible() ? undefined : isNotNull(shopsTable.ownerPhone))
+    .where(
+      and(
+        demoShopsVisible() ? undefined : isNotNull(shopsTable.ownerPhone),
+        // A deleted shop's row stays for its customers' past orders.
+        or(isNull(shopsTable.ownerPhone), notLike(shopsTable.ownerPhone, "deleted:%")),
+      ),
+    )
     .orderBy(asc(shopsTable.name));
   res.json(ListShopsResponse.parse(shops));
 });
