@@ -24,15 +24,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # Without this file the app builds but can never receive order alerts.
-      - name: Check the Firebase file
-        run: |
-          file=artifacts/kirana-konnect/google-services.json
-          if ! grep -q '"com.kiranakonnect.app"' "$file"; then
-            echo "::error::$file is missing or is for another app. See DEPLOYMENT.md, section 3.1."
-            exit 1
-          fi
-
       - uses: actions/setup-node@v5
         with:
           node-version: 24

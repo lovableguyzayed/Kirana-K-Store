@@ -9,7 +9,6 @@ import { AppState, Platform, StyleSheet, View, useColorScheme } from "react-nati
 
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { onOrderAlert, onOrderAlertTapped } from "@/utils/orderAlerts";
 
 function NativeTabLayout() {
   return (
@@ -103,18 +102,6 @@ export default function ShopkeeperLayout() {
       sub.remove();
     };
   }, [refreshOrders]);
-
-  // A new-order alert shows the order at once instead of at the next poll;
-  // tapping one opens the Orders tab.
-  useEffect(() => onOrderAlert(refreshOrders), [refreshOrders]);
-  useEffect(
-    () =>
-      onOrderAlertTapped(() => {
-        refreshOrders();
-        router.navigate("/(shopkeeper)/orders");
-      }),
-    [refreshOrders],
-  );
 
   const shopId = currentUser?.shopId ?? "s1";
   const pendingCount = useMemo(

@@ -36,13 +36,6 @@
       "when": 1798146301458,
       "tag": "0004_lock_tables",
       "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1798147163546,
-      "tag": "0005_push_tokens",
-      "breakpoints": true
     }
   ]
 }

@@ -229,14 +229,6 @@ export interface Shop {
   ownerName?: string | null;
 }
 
-export interface PushTokenRequest {
-  /**
-   * @maxLength 200
-   * @pattern ^Expo(nent)?PushToken\[[^\[\]]+\]$
-   */
-  token: string;
-}
-
 export interface UpdateShopRequest {
   isOpen?: boolean;
   /**

@@ -52,6 +52,3 @@ Thumbs.db
 .env
 .env.*
 !.env.example
-
-# Firebase service account keys are secret; upload them to expo.dev only
-*firebase-adminsdk*.json

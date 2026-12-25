@@ -14,7 +14,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import CatalogStatus from "@/components/CatalogStatus";
-import OrderAlertsCard from "@/components/OrderAlertsCard";
 import OrdersStaleBanner from "@/components/OrdersStaleBanner";
 import ShopControls from "@/components/ShopControls";
 import { useApp } from "@/context/AppContext";
@@ -125,7 +124,6 @@ export default function ShopkeeperDashboard() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
       >
         <OrdersStaleBanner />
-        <OrderAlertsCard />
 
         <View style={styles.statsRow}>
           {STAT_CARDS.map((stat) => (

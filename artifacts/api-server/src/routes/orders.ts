@@ -18,7 +18,6 @@ import {
   UpdateOrderStatusBody,
 } from "@workspace/api-zod";
 import { distanceKm } from "../lib/distance";
-import { alertNewOrder } from "../lib/push";
 import {
   callerPhone,
   canManageShop,
@@ -168,9 +167,6 @@ router.post("/orders", requireAuthIfEnabled, async (req, res) => {
     .returning();
 
   res.status(201).json(GetOrderResponse.parse(order));
-
-  // After replying: the customer need not wait for the alert.
-  if (shop.ownerPhone) void alertNewOrder(shop.ownerPhone, order);
 });
 
 router.get("/orders", requireAuthIfEnabled, async (req, res) => {
