@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 
 import {
@@ -417,10 +417,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Identify the signed-in user to the API before real SMS login is live
   // (the server ignores this header once REQUIRE_AUTH is on; a verified
-  // login token always takes precedence). Effects run in order, so this must
-  // stay above every effect that calls the API: the first shop-orders request
-  // is refused without it.
-  useEffect(() => {
+  // login token always takes precedence). A layout effect, because those run
+  // before every ordinary effect, including those of the screens below: their
+  // first request is refused without it.
+  useLayoutEffect(() => {
     setExtraHeadersGetter(() =>
       currentUser ? { "x-demo-phone": currentUser.phone } : null,
     );
@@ -428,14 +428,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Pull the signed-in user's orders from the backend (customer: their
   // history; shopkeeper: the shop's incoming orders).
+  // Status changes on their way to the server, per order: `saved` is what the
+  // server last confirmed. `count` tells a refresh that a change was made
+  // while it was loading, so its answer is already out of date.
+  const statusChanges = useRef({
+    count: 0,
+    pending: new Map<string, { last: Promise<unknown>; saved?: Order["status"] }>(),
+  });
+  /** Call before loading orders; the result says whether to use what came. */
+  const watchStatusChanges = () => {
+    const changes = statusChanges.current;
+    const before = changes.count;
+    return () => changes.pending.size === 0 && changes.count === before;
+  };
+
   const refreshOrders = useCallback(async () => {
     if (!currentUser) return;
+    const isCurrent = watchStatusChanges();
     try {
       const apiOrders =
         currentUser.role === "shopkeeper" && currentUser.shopId
           ? await apiListShopOrders(currentUser.shopId)
           : await apiListOrders({ phone: currentUser.phone });
-      setOrders(apiOrders.map(apiOrderToApp));
+      if (isCurrent()) setOrders(apiOrders.map(apiOrderToApp));
       setOrdersLoadFailed(false);
     } catch {
       // Keep whatever we have locally, but let screens say it may be stale.
@@ -449,8 +464,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Re-fetch a single order (used by the tracking screen to poll status).
   const refreshOrder = useCallback(async (orderId: string) => {
+    const isCurrent = watchStatusChanges();
     try {
       const apiOrder = await apiGetOrder(orderId);
+      if (!isCurrent()) return;
       setOrders((prev) =>
         prev.map((o) => (o.id === apiOrder.id ? apiOrderToApp(apiOrder) : o)),
       );
@@ -703,22 +720,41 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateOrderStatus = useCallback(
     async (orderId: string, status: Order["status"]) => {
-      // Optimistic local update, then confirm with the backend.
-      const before = orders.find((o) => o.id === orderId)?.status;
+      const changes = statusChanges.current;
       const setStatus = (next: Order["status"]) =>
         setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: next } : o)));
+
+      // Show it at once, then save it. Changes to one order are sent one after
+      // the other, as the server refuses to skip a step.
+      const change = changes.pending.get(orderId) ?? {
+        last: Promise.resolve(),
+        saved: orders.find((o) => o.id === orderId)?.status,
+      };
+      const request = change.last.then(() => apiUpdateOrderStatus(orderId, { status }));
+      const done = request.catch(() => {});
+      change.last = done;
+      changes.pending.set(orderId, change);
       setStatus(status);
+
+      /** True if nothing newer is waiting for this order. */
+      const finish = () => {
+        if (change.last !== done) return false;
+        changes.pending.delete(orderId);
+        changes.count += 1;
+        return true;
+      };
       try {
-        const updated = await apiUpdateOrderStatus(orderId, { status });
-        setOrders((prev) =>
-          prev.map((o) => (o.id === orderId ? apiOrderToApp(updated) : o)),
-        );
+        const updated = apiOrderToApp(await request);
+        change.saved = updated.status;
+        if (finish()) setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
         return true;
       } catch {
         // Not saved: undo it, then fetch the server's version. If that fails
         // too, the shopkeeper's screens show that orders are out of date.
-        if (before) setStatus(before);
-        refreshOrders();
+        if (finish()) {
+          if (change.saved) setStatus(change.saved);
+          refreshOrders();
+        }
         return false;
       }
     },
