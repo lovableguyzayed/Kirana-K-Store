@@ -1,8 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
-  Alert,
   Platform,
   ScrollView,
   StyleSheet,
@@ -14,16 +13,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Order, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { formatRupees, paymentLabel, shortOrderId } from "@/utils/orderUtils";
+import { confirm } from "@/utils/confirm";
+import { formatItemQuantity, formatRupees, paymentLabel, shortOrderId, statusLabel } from "@/utils/orderUtils";
 
 type OrderStatus = Order["status"];
 
-const STATUS_STEPS: { status: OrderStatus; label: string; icon: string; desc: string }[] = [
-  { status: "pending", label: "Order Placed", icon: "check", desc: "Your order has been placed" },
-  { status: "accepted", label: "Accepted", icon: "thumbs-up", desc: "Shopkeeper accepted your order" },
-  { status: "packed", label: "Packed", icon: "package", desc: "Your order has been packed" },
-  { status: "out_for_delivery", label: "Out for Delivery", icon: "truck", desc: "The shop has sent your order" },
-  { status: "delivered", label: "Delivered", icon: "check-circle", desc: "Order delivered successfully!" },
+const STATUS_STEPS: { status: OrderStatus; icon: string; desc: string; pickupDesc?: string }[] = [
+  { status: "pending", icon: "check", desc: "Your order has been placed" },
+  { status: "accepted", icon: "thumbs-up", desc: "Shopkeeper accepted your order" },
+  { status: "packed", icon: "package", desc: "Your order has been packed" },
+  { status: "out_for_delivery", icon: "truck", desc: "The shop has sent your order", pickupDesc: "Collect your order from the shop" },
+  { status: "delivered", icon: "check-circle", desc: "Order delivered successfully!", pickupDesc: "You collected your order" },
 ];
 
 const STATUS_ORDER: OrderStatus[] = ["pending", "accepted", "packed", "out_for_delivery", "delivered"];
@@ -38,23 +38,19 @@ export default function TrackingScreen() {
 
   const order = useMemo(() => orders.find((o) => o.id === id), [orders, id]);
 
+  const [cancelFailed, setCancelFailed] = useState(false);
   const handleCancelOrder = () => {
     if (!order) return;
-    Alert.alert(
-      "Cancel Order?",
-      "Are you sure you want to cancel this order? This cannot be undone.",
-      [
-        { text: "Keep Order", style: "cancel" },
-        {
-          text: "Cancel Order",
-          style: "destructive",
-          onPress: () => {
-            updateOrderStatus(order.id, "rejected");
-            router.replace("/(tabs)/orders");
-          },
-        },
-      ]
-    );
+    confirm({
+      title: "Cancel order?",
+      message: "This cannot be undone.",
+      confirmLabel: "Cancel order",
+      cancelLabel: "Keep order",
+      onConfirm: async () => {
+        setCancelFailed(false);
+        setCancelFailed(!(await updateOrderStatus(order.id, "rejected")));
+      },
+    });
   };
 
   // Poll the backend for the real status set by the shopkeeper. (The old
@@ -71,6 +67,8 @@ export default function TrackingScreen() {
 
   const currentStepIdx = STATUS_ORDER.indexOf(order.status);
   const isDelivered = order.status === "delivered";
+  const isCancelled = order.status === "rejected";
+  const isPickup = order.mode === "pickup";
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -88,7 +86,7 @@ export default function TrackingScreen() {
           <View style={[styles.deliveredBanner, { backgroundColor: colors.primary }]}>
             <Text style={styles.deliveredEmoji}>🎉</Text>
             <View style={{ flex: 1 }}>
-              <Text style={styles.deliveredTitle}>Order Delivered!</Text>
+              <Text style={styles.deliveredTitle}>{isPickup ? "Order Collected!" : "Order Delivered!"}</Text>
               <Text style={styles.deliveredSub}>Thank you for shopping with us</Text>
             </View>
             <Feather name="check-circle" size={26} color="#fff" />
@@ -105,7 +103,20 @@ export default function TrackingScreen() {
           <Text style={[styles.orderTotal, { color: colors.primary }]}>{formatRupees(order.total)}</Text>
         </View>
 
-        {/* Timeline */}
+        {isCancelled ? (
+          <View
+            style={[styles.cancelledBox, { backgroundColor: colors.destructive + "10", borderColor: colors.destructive + "40" }]}
+            accessibilityRole="alert"
+          >
+            <Feather name="x-circle" size={24} color={colors.destructive} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.shopName, { color: colors.destructive }]}>Order cancelled</Text>
+              <Text style={[styles.deliveryText, { color: colors.foreground }]}>
+                This order will not come. You do not have to pay for it.
+              </Text>
+            </View>
+          </View>
+        ) : (
         <View style={[styles.timeline, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.timelineTitle, { color: colors.foreground }]}>Order Status</Text>
           {STATUS_STEPS.map((step, idx) => {
@@ -125,7 +136,7 @@ export default function TrackingScreen() {
                       },
                     ]}
                   >
-                    <Feather name={step.icon as any} size={14} color={isCompleted ? "#fff" : colors.mutedForeground} />
+                    <Feather name={(isPickup && step.icon === "truck" ? "shopping-bag" : step.icon) as any} size={14} color={isCompleted ? "#fff" : colors.mutedForeground} />
                   </View>
                   {!isLast && (
                     <View style={[styles.stepLine, { backgroundColor: idx < currentStepIdx ? colors.primary : colors.border }]} />
@@ -133,10 +144,10 @@ export default function TrackingScreen() {
                 </View>
                 <View style={styles.stepContent}>
                   <Text style={[styles.stepLabel, { color: isCompleted ? colors.foreground : colors.mutedForeground, fontWeight: isCurrent ? "700" : "500" }]}>
-                    {step.label}
+                    {step.status === "pending" ? "Order Placed" : statusLabel({ ...order, status: step.status })}
                   </Text>
                   {isCurrent && (
-                    <Text style={[styles.stepDesc, { color: colors.primary }]}>{step.desc}</Text>
+                    <Text style={[styles.stepDesc, { color: colors.primary }]}>{(isPickup && step.pickupDesc) || step.desc}</Text>
                   )}
                 </View>
                 {isCurrent && order.status !== "delivered" && (
@@ -148,20 +159,21 @@ export default function TrackingScreen() {
             );
           })}
         </View>
+        )}
 
         {/* Items */}
         <View style={[styles.orderItems, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.timelineTitle, { color: colors.foreground }]}>Items Ordered</Text>
           {order.items.map((item) => (
             <View key={item.id} style={styles.orderItem}>
-              <Text style={[styles.orderItemQty, { color: colors.mutedForeground }]}>{item.quantity}×</Text>
-              <Text style={[styles.orderItemName, { color: colors.foreground }]} numberOfLines={1}>{item.name}</Text>
+              <Text style={[styles.orderItemName, { color: colors.foreground }]} numberOfLines={1}>
+                {item.name} · {formatItemQuantity(item)}
+              </Text>
               <Text style={[styles.orderItemPrice, { color: colors.foreground }]}>{formatRupees(item.price * item.quantity)}</Text>
             </View>
           ))}
           <View style={[styles.orderDivider, { backgroundColor: colors.border }]} />
           <View style={styles.orderItem}>
-            <Text style={[styles.orderItemQty, { color: colors.mutedForeground }]}></Text>
             <Text style={[styles.orderItemName, { color: colors.mutedForeground }]}>Delivery Fee</Text>
             <Text style={[styles.orderItemPrice, { color: colors.foreground }]}>
               {order.deliveryFee === 0 ? "FREE" : `₹${order.deliveryFee}`}
@@ -189,6 +201,14 @@ export default function TrackingScreen() {
           </View>
         </View>
 
+        {cancelFailed ? (
+          <Text style={[styles.deliveryText, { color: colors.destructive }]} accessibilityRole="alert">
+            {order.status === "pending"
+              ? "Not cancelled. Check your internet and try again."
+              : "The shop has already accepted this order, so it could not be cancelled here."}
+          </Text>
+        ) : null}
+
         {order.status === "pending" && (
           <TouchableOpacity
             style={[styles.cancelBtn, { backgroundColor: "#C62828" + "10", borderColor: "#C62828" + "40" }]}
@@ -201,7 +221,7 @@ export default function TrackingScreen() {
           </TouchableOpacity>
         )}
 
-        {order.status === "delivered" && (
+        {(isDelivered || isCancelled) && (
           <TouchableOpacity
             style={[styles.backToHome, { backgroundColor: colors.primary }]}
             onPress={() => router.replace("/(tabs)")}
@@ -283,6 +303,7 @@ const styles = StyleSheet.create({
   },
 
   // Rider card
+  cancelledBox: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderRadius: 16, padding: 16 },
   timeline: {
     borderRadius: 14,
     borderWidth: 1,
@@ -357,11 +378,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-  },
-  orderItemQty: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    width: 24,
   },
   orderItemName: {
     flex: 1,

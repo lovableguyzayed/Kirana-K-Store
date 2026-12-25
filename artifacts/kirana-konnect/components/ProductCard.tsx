@@ -2,12 +2,14 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React, { useState } from "react";
-import { Alert, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import AddToCartModal from "@/components/AddToCartModal";
+import QtyControl from "@/components/QtyControl";
 import { getCategoryColor, getCategoryIcon } from "@/constants/categories";
 import { CartItem, Product, isWeightBased, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
+import { confirmNewCart } from "@/utils/confirm";
 import { formatRupees } from "@/utils/orderUtils";
 
 interface ProductCardProps {
@@ -18,7 +20,7 @@ interface ProductCardProps {
 
 export default function ProductCard({ product, cartItem, shopOpen = true }: ProductCardProps) {
   const colors = useColors();
-  const { addToCart, updateQuantity, removeFromCart, replaceCart, cartShopId } = useApp();
+  const { addToCart, replaceCart, cartShopId } = useApp();
   const weightProduct = isWeightBased(product);
   const [modalVisible, setModalVisible] = useState(false);
 
@@ -26,39 +28,21 @@ export default function ProductCard({ product, cartItem, shopOpen = true }: Prod
     if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
-  const doCrossShopAdd = (onConfirm: () => void) => {
-    if (cartShopId && cartShopId !== product.shopId) {
-      if (Platform.OS === "web") {
-        if (
-          typeof window !== "undefined" &&
-          window.confirm(`Your cart has items from another store. Start a new cart with "${product.name}"?`)
-        ) {
-          onConfirm();
-        }
-      } else {
-        Alert.alert(
-          "Start new cart?",
-          `Your cart has items from another store. Add "${product.name}" to start a fresh cart?`,
-          [
-            { text: "Cancel", style: "cancel" },
-            { text: "Start New Cart", style: "destructive", onPress: onConfirm },
-          ]
-        );
-      }
-      return true;
-    }
-    return false;
-  };
+  const outOfStock = product.stock <= 0;
+  const canAdd = shopOpen && !outOfStock;
 
   const handleAdd = () => {
-    if (!shopOpen) return;
+    if (!canAdd) return;
+    const otherShop = !!cartShopId && cartShopId !== product.shopId;
     if (weightProduct) {
       // The modal replaces the cart once a weight is chosen; adding the item
       // here would leave it in the cart without one if the modal is closed.
-      if (doCrossShopAdd(() => setModalVisible(true))) return;
-      setModalVisible(true);
+      const choose = () => setModalVisible(true);
+      if (otherShop) confirmNewCart(product.name, choose);
+      else choose();
+    } else if (otherShop) {
+      confirmNewCart(product.name, () => { replaceCart(product); haptic(); });
     } else {
-      if (doCrossShopAdd(() => { replaceCart(product); haptic(); })) return;
       addToCart(product);
       haptic();
     }
@@ -122,73 +106,31 @@ export default function ProductCard({ product, cartItem, shopOpen = true }: Prod
                   <Feather name="edit-2" size={12} color={colors.primary} />
                   <Text style={[styles.editWeightText, { color: colors.primary }]}>Edit</Text>
                 </TouchableOpacity>
-                <View style={[styles.qtyControl, { borderColor: colors.primary }]}>
-                  <TouchableOpacity
-                    style={styles.qtyBtn}
-                    onPress={() => {
-                      if ((cartItem.quantity || 0) <= 1) removeFromCart(product.id);
-                      else updateQuantity(product.id, cartItem.quantity - 1);
-                      haptic();
-                    }}
-                    accessibilityLabel="Decrease quantity"
-                    accessibilityRole="button"
-                  >
-                    <Feather name="minus" size={13} color={colors.primary} />
-                  </TouchableOpacity>
-                  <Text style={[styles.qty, { color: colors.primary }]}>{cartItem.quantity}</Text>
-                  <TouchableOpacity
-                    style={styles.qtyBtn}
-                    onPress={() => { updateQuantity(product.id, cartItem.quantity + 1); haptic(); }}
-                    accessibilityLabel="Increase quantity"
-                    accessibilityRole="button"
-                  >
-                    <Feather name="plus" size={13} color={colors.primary} />
-                  </TouchableOpacity>
-                </View>
+                <QtyControl item={cartItem} />
               </View>
             ) : (
-              <View style={[styles.qtyControl, { borderColor: colors.primary }]}>
-                <TouchableOpacity
-                  style={styles.qtyBtn}
-                  onPress={() => {
-                    if ((cartItem.quantity || 0) <= 1) removeFromCart(product.id);
-                    else updateQuantity(product.id, cartItem.quantity - 1);
-                    haptic();
-                  }}
-                  accessibilityLabel="Decrease quantity"
-                  accessibilityRole="button"
-                >
-                  <Feather name="minus" size={13} color={colors.primary} />
-                </TouchableOpacity>
-                <Text style={[styles.qty, { color: colors.primary }]}>{cartItem.quantity}</Text>
-                <TouchableOpacity
-                  style={styles.qtyBtn}
-                  onPress={() => { updateQuantity(product.id, cartItem.quantity + 1); haptic(); }}
-                  accessibilityLabel="Increase quantity"
-                  accessibilityRole="button"
-                >
-                  <Feather name="plus" size={13} color={colors.primary} />
-                </TouchableOpacity>
-              </View>
+              <QtyControl item={cartItem} />
             )
           ) : (
             <TouchableOpacity
-              style={[styles.addBtn, { backgroundColor: shopOpen ? colors.primary : colors.muted }]}
+              style={[styles.addBtn, { backgroundColor: canAdd ? colors.primary : colors.muted }]}
               onPress={handleAdd}
-              activeOpacity={shopOpen ? 0.85 : 1}
-              disabled={!shopOpen}
-              accessibilityLabel={shopOpen ? `Add ${product.name} to cart` : "Store is closed"}
+              activeOpacity={canAdd ? 0.85 : 1}
+              disabled={!canAdd}
+              accessibilityLabel={!shopOpen ? "Store is closed" : outOfStock ? `${product.name} is out of stock` : `Add ${product.name} to cart`}
               accessibilityRole="button"
             >
-              {weightProduct ? (
+              {outOfStock ? (
+                <Text style={[styles.addText, { color: colors.mutedForeground }]}>Out of stock</Text>
+              ) : weightProduct ? (
                 <>
-                  <Feather name="sliders" size={13} color={shopOpen ? "#fff" : colors.mutedForeground} />
-                  <Text style={[styles.addText, { color: shopOpen ? "#fff" : colors.mutedForeground }]}>Select</Text>
+                  <Feather name="sliders" size={13} color={canAdd ? "#fff" : colors.mutedForeground} />
+                  <Text style={[styles.addText, { color: canAdd ? "#fff" : colors.mutedForeground }]}>Select</Text>
                 </>
               ) : (
                 <>
-                  <Feather name="plus" size={15} color={shopOpen ? "#fff" : colors.mutedForeground} />
-                  <Text style={[styles.addText, { color: shopOpen ? "#fff" : colors.mutedForeground }]}>Add</Text>
+                  <Feather name="plus" size={15} color={canAdd ? "#fff" : colors.mutedForeground} />
+                  <Text style={[styles.addText, { color: canAdd ? "#fff" : colors.mutedForeground }]}>Add</Text>
                 </>
               )}
             </TouchableOpacity>
@@ -280,21 +222,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   addText: { fontSize: 13, fontWeight: "700", fontFamily: "Inter_700Bold" },
-  qtyControl: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1.5,
-    borderRadius: 10,
-    overflow: "hidden",
-  },
-  qtyBtn: { paddingHorizontal: 8, paddingVertical: 8 },
-  qty: {
-    fontSize: 14,
-    fontWeight: "700",
-    fontFamily: "Inter_700Bold",
-    minWidth: 22,
-    textAlign: "center",
-  },
   weightCartControls: { alignItems: "center", gap: 5 },
   editWeightBtn: {
     flexDirection: "row",

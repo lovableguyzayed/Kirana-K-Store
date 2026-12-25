@@ -20,9 +20,9 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 // Statuses a shopkeeper may move an order to, from each current status.
 export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   pending: ["accepted", "rejected"],
-  accepted: ["packed"],
-  packed: ["out_for_delivery", "delivered"],
-  out_for_delivery: ["delivered"],
+  accepted: ["packed", "rejected"],
+  packed: ["out_for_delivery", "delivered", "rejected"],
+  out_for_delivery: ["delivered", "rejected"],
   delivered: [],
   rejected: [],
 };
@@ -35,6 +35,8 @@ export interface OrderItemSnapshot {
   unit: string;
   quantity: number;
   selectedWeight?: string;
+  /** The quantity was taken out of stock, so cancelling must put it back. */
+  stockTaken?: true;
 }
 
 export const ordersTable = pgTable("orders", {

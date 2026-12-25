@@ -1,4 +1,4 @@
-import express, { type ErrorRequestHandler, type Express } from "express";
+import express, { type ErrorRequestHandler, type Express, type Request } from "express";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
 import pinoHttp from "pino-http";
@@ -42,16 +42,13 @@ app.use(cors(allowedOrigins.length > 0 ? { origin: allowedOrigins } : {}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Basic abuse protection: per-IP request budget across the API.
-app.use(
-  "/api",
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 300,
-    standardHeaders: true,
-    legacyHeaders: false,
-  }),
-);
+// Basic abuse protection. Many phones on one mobile network share an IP, and
+// an open shopkeeper app alone makes 60 requests per window, so reading gets a
+// much larger budget than writing.
+const isRead = (req: Request) => req.method === "GET" || req.method === "HEAD";
+const perIpLimit = (limit: number, skip: (req: Request) => boolean) =>
+  rateLimit({ windowMs: 15 * 60 * 1000, limit, skip, standardHeaders: true, legacyHeaders: false });
+app.use("/api", perIpLimit(3000, (req) => !isRead(req)), perIpLimit(300, isRead));
 app.use(attachAuth);
 
 app.use("/api", router);

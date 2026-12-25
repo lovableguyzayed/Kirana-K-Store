@@ -14,7 +14,7 @@ import {
 
 import { CartItem, Product, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { formatRupees } from "@/utils/orderUtils";
+import { baseQuantity, formatRupees, maxQuantity, priceForWeight } from "@/utils/orderUtils";
 
 interface Props {
   product: Product | null;
@@ -41,18 +41,13 @@ function toBaseKg(value: number, unit: WeightUnit): number {
   return value;
 }
 
-/** Same rounding as the server, which prices an item from its weight label. */
-function priceFor(baseQty: number, pricePerBase: number): number {
-  return Math.round(baseQty * pricePerBase * 100) / 100;
-}
-
 function fmtQty(value: number, unit: WeightUnit): string {
   return `${value % 1 === 0 ? value : parseFloat(value.toFixed(3))} ${unit}`;
 }
 
 export default function AddToCartModal({ product, cartItem, visible, onClose }: Props) {
   const colors = useColors();
-  const { addToCart, replaceCart, cartShopId, updateQuantity } = useApp();
+  const { addToCart, replaceCart, cartShopId, setCartWeight } = useApp();
   const isEditing = !!cartItem;
 
   const [method, setMethod] = useState<InputMethod>("quantity");
@@ -62,10 +57,13 @@ export default function AddToCartModal({ product, cartItem, visible, onClose }: 
 
   useEffect(() => {
     if (visible && product) {
-      const [big] = getUnits(product.unit);
+      const [big, small] = getUnits(product.unit);
+      // Editing starts from what is in the cart: 2 × 500 gm shows as 1 kg.
+      const inCart = cartItem?.selectedWeight ? baseQuantity(cartItem.selectedWeight) : null;
+      const amount = inCart && cartItem ? inCart * cartItem.quantity : 1;
       setMethod("quantity");
-      setQtyInput("1");
-      setUnitSel(big);
+      setQtyInput(String(parseFloat((amount < 1 ? amount * 1000 : amount).toFixed(3))));
+      setUnitSel(amount < 1 ? small : big);
       setPriceInput(String(product.price));
     }
   }, [visible, product?.id]);
@@ -79,13 +77,13 @@ export default function AddToCartModal({ product, cartItem, visible, onClose }: 
   // Three decimals, the same as the label the order is priced from.
   const rawQty = Math.round((parseFloat(qtyInput) || 0) * 1000) / 1000;
   const baseQty = toBaseKg(rawQty, unitSel);
-  const calcPrice = priceFor(baseQty, pPerKg);
+  const calcPrice = priceForWeight(baseQty, pPerKg);
 
   const rawPrice = parseFloat(priceInput) || 0;
   // Weighed to the nearest gram, so ₹20 of a ₹45/kg item is 444 gm = ₹19.98.
   // Show that amount here too, or the cart and the order would disagree.
   const calcBaseQty = rawPrice > 0 ? Math.round((rawPrice / pPerKg) * 1000) / 1000 : 0;
-  const weighedPrice = priceFor(calcBaseQty, pPerKg);
+  const weighedPrice = priceForWeight(calcBaseQty, pPerKg);
   const calcQtyDisplay = calcBaseQty >= 1
     ? fmtQty(calcBaseQty, bigUnit)
     : fmtQty(Math.round(calcBaseQty * 1000), smallUnit);
@@ -98,10 +96,12 @@ export default function AddToCartModal({ product, cartItem, visible, onClose }: 
     ? (rawQty > 0 ? formatRupees(calcPrice) : "—")
     : (calcBaseQty > 0 ? formatRupees(weighedPrice) : "—");
 
-  const canAdd = method === "quantity" ? rawQty > 0 : calcBaseQty > 0;
-
   const selectedWeight = method === "quantity" ? fmtQty(rawQty, unitSel) : calcQtyDisplay;
   const priceOverride = method === "quantity" ? calcPrice : weighedPrice;
+
+  const hasAmount = method === "quantity" ? rawQty > 0 : calcBaseQty > 0;
+  const tooMuch = hasAmount && maxQuantity(product, selectedWeight) < 1;
+  const canAdd = hasAmount && !tooMuch;
 
   function handleAdd() {
     if (!canAdd || !product) return;
@@ -112,8 +112,7 @@ export default function AddToCartModal({ product, cartItem, visible, onClose }: 
     if (isCrossShop) {
       replaceCart(product as Product, { selectedWeight, priceOverride });
     } else if (isEditing) {
-      updateQuantity(product.id, cartItem!.quantity);
-      addToCart(product as Product, { selectedWeight, priceOverride });
+      setCartWeight(product.id, selectedWeight, priceOverride);
     } else {
       addToCart(product as Product, { selectedWeight, priceOverride });
     }
@@ -260,6 +259,12 @@ export default function AddToCartModal({ product, cartItem, visible, onClose }: 
             </View>
           </View>
 
+          {tooMuch ? (
+            <Text style={[styles.tooMuch, { color: colors.destructive }]}>
+              {product.stock > 0 ? `The shop has only ${product.stock} ${product.unit}.` : "Out of stock"}
+            </Text>
+          ) : null}
+
           <View style={styles.actions}>
             <TouchableOpacity
               style={[styles.cancelBtn, { backgroundColor: colors.muted }]}
@@ -330,6 +335,7 @@ const styles = StyleSheet.create({
   summaryKey: { fontSize: 13, fontFamily: "Inter_400Regular" },
   summaryVal: { fontSize: 13, fontWeight: "600", fontFamily: "Inter_600SemiBold" },
   summaryPrice: { fontSize: 17, fontWeight: "700", fontFamily: "Inter_700Bold" },
+  tooMuch: { fontSize: 14, fontWeight: "500", fontFamily: "Inter_500Medium" },
   actions: { flexDirection: "row", gap: 12, paddingBottom: 4 },
   cancelBtn: { flex: 1, paddingVertical: 14, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   cancelText: { fontSize: 14, fontWeight: "600", fontFamily: "Inter_600SemiBold" },

@@ -6,7 +6,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TouchableOpacity,
   View,
@@ -14,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import AddToCartModal from "@/components/AddToCartModal";
+import QtyControl from "@/components/QtyControl";
 import { CartItem, isWeightBased, useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
 import { formatRupees } from "@/utils/orderUtils";
@@ -21,7 +21,7 @@ import { formatRupees } from "@/utils/orderUtils";
 export default function CartScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { cart, removeFromCart, updateQuantity, cartTotal, cartCount, deliveryMode, setDeliveryMode, getProductById } = useApp();
+  const { cart, removeFromCart, cartTotal, cartCount, deliveryMode, setDeliveryMode, getProductById } = useApp();
   const [editingItem, setEditingItem] = useState<CartItem | null>(null);
   const editProduct = editingItem ? (getProductById(editingItem.id) ?? null) : null;
 
@@ -126,21 +126,7 @@ export default function CartScreen() {
                       <Feather name="edit-2" size={13} color={colors.primary} />
                       <Text style={[styles.editBtnText, { color: colors.primary }]}>Edit</Text>
                     </TouchableOpacity>
-                    <View style={[styles.qtyControl, { borderColor: colors.primary }]}>
-                      <TouchableOpacity
-                        style={styles.qtyBtn}
-                        onPress={() => { updateQuantity(item.id, item.quantity - 1); if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                      >
-                        <Feather name="minus" size={14} color={colors.primary} />
-                      </TouchableOpacity>
-                      <Text style={[styles.qty, { color: colors.primary }]}>{item.quantity}</Text>
-                      <TouchableOpacity
-                        style={styles.qtyBtn}
-                        onPress={() => { updateQuantity(item.id, item.quantity + 1); if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                      >
-                        <Feather name="plus" size={14} color={colors.primary} />
-                      </TouchableOpacity>
-                    </View>
+                    <QtyControl item={item} />
                     <Text style={[styles.itemTotal, { color: colors.foreground }]}>{formatRupees(item.price * item.quantity)}</Text>
                     <TouchableOpacity
                       onPress={() => { removeFromCart(item.id); if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); }}
@@ -151,21 +137,7 @@ export default function CartScreen() {
                 ) : (
                   /* Unit-based: normal +/- */
                   <>
-                    <View style={[styles.qtyControl, { borderColor: colors.primary }]}>
-                      <TouchableOpacity
-                        style={styles.qtyBtn}
-                        onPress={() => { updateQuantity(item.id, item.quantity - 1); if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                      >
-                        <Feather name="minus" size={14} color={colors.primary} />
-                      </TouchableOpacity>
-                      <Text style={[styles.qty, { color: colors.primary }]}>{item.quantity}</Text>
-                      <TouchableOpacity
-                        style={styles.qtyBtn}
-                        onPress={() => { updateQuantity(item.id, item.quantity + 1); if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                      >
-                        <Feather name="plus" size={14} color={colors.primary} />
-                      </TouchableOpacity>
-                    </View>
+                    <QtyControl item={item} />
                     <Text style={[styles.itemTotal, { color: colors.foreground }]}>{formatRupees(item.price * item.quantity)}</Text>
                     <TouchableOpacity
                       onPress={() => { removeFromCart(item.id); if (Platform.OS !== "web") Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); }}
@@ -385,24 +357,6 @@ const styles = StyleSheet.create({
   itemActions: {
     alignItems: "flex-end",
     gap: 6,
-  },
-  qtyControl: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1.5,
-    borderRadius: 8,
-    overflow: "hidden",
-  },
-  qtyBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  qty: {
-    fontSize: 13,
-    fontWeight: "700",
-    fontFamily: "Inter_700Bold",
-    minWidth: 18,
-    textAlign: "center",
   },
   itemTotal: {
     fontSize: 13,

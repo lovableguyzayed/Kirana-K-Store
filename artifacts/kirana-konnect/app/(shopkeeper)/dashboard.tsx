@@ -18,7 +18,7 @@ import OrdersStaleBanner from "@/components/OrdersStaleBanner";
 import ShopControls from "@/components/ShopControls";
 import { useApp } from "@/context/AppContext";
 import { useColors } from "@/hooks/useColors";
-import { formatRupees, paymentLabel, shortOrderId } from "@/utils/orderUtils";
+import { formatRupees, paymentLabel, shortOrderId, statusLabel } from "@/utils/orderUtils";
 import { isShopCurrentlyOpen } from "@/utils/shopUtils";
 
 export default function ShopkeeperDashboard() {
@@ -167,7 +167,7 @@ export default function ShopkeeperDashboard() {
                 <View style={{ alignItems: "flex-end" }}>
                   <Text style={[styles.orderTotal, { color: colors.foreground }]}>{formatRupees(order.total)}</Text>
                   <Text style={[styles.orderStatus, { color: order.status === "pending" ? colors.accent : colors.success }]}>
-                    {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
+                    {statusLabel(order)}
                   </Text>
                 </View>
               </View>

@@ -28,6 +28,7 @@ import {
   type Shop as ApiShop,
 } from "@workspace/api-client-react";
 
+import { baseQuantity, maxQuantity, priceForWeight } from "@/utils/orderUtils";
 import { distanceKm, formatDistance } from "@/utils/shopUtils";
 import { supabase } from "@/utils/supabase";
 
@@ -99,6 +100,12 @@ export interface AppUser {
 
 export type CatalogStatus = "loading" | "ready" | "error";
 
+interface CartOptions {
+  selectedWeight?: string;
+  priceOverride?: number;
+  quantity?: number;
+}
+
 interface AppContextType {
   cart: CartItem[];
   orders: Order[];
@@ -126,12 +133,24 @@ interface AppContextType {
   deleteProduct: (shopId: string, productId: string) => Promise<void>;
   toggleProductActive: (shopId: string, productId: string) => Promise<void>;
   refreshInventory: (shopId: string) => Promise<void>;
+  /**
+   * Rereads one shop's products as customers see them, e.g. what is in stock.
+   * Null if the server could not be reached.
+   */
+  refreshProducts: (shopId: string) => Promise<Product[] | null>;
   lookupMyShop: (phone: string) => Promise<Shop | null>;
   registerShop: (input: RegisterShopRequest) => Promise<Shop>;
   updateShop: (shopId: string, changes: UpdateShopRequest) => Promise<void>;
   cartShopId: string | null;
-  addToCart: (product: Product, opts?: { selectedWeight?: string; priceOverride?: number }) => void;
-  replaceCart: (product: Product, opts?: { selectedWeight?: string; priceOverride?: number }) => void;
+  addToCart: (product: Product, opts?: CartOptions) => void;
+  replaceCart: (product: Product, opts?: CartOptions) => void;
+  /** Makes a cart item exactly one of the given weight. */
+  setCartWeight: (productId: string, selectedWeight: string, price: number) => void;
+  /**
+   * Replaces the cart with a past order's items at today's prices. Returns the
+   * names of items that are no longer available, or not in that quantity.
+   */
+  reorder: (order: Order) => Promise<{ added: number; unavailable: string[] }>;
   removeFromCart: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
@@ -140,7 +159,8 @@ interface AppContextType {
     address: { address: string; location?: LatLng } | null,
     paymentMethod: "cod" | "upi",
   ) => Promise<Order>;
-  updateOrderStatus: (orderId: string, status: Order["status"]) => Promise<void>;
+  /** False if the change could not be saved; the old status is then restored. */
+  updateOrderStatus: (orderId: string, status: Order["status"]) => Promise<boolean>;
   cartTotal: number;
   cartCount: number;
 }
@@ -455,6 +475,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [isLive, currentUser, refreshInventory]);
 
+  const refreshProducts = useCallback(async (shopId: string) => {
+    try {
+      const products = (await apiListShopProducts(shopId)).map(apiProductToApp);
+      setShopProducts((prev) => ({ ...prev, [shopId]: products }));
+      return products;
+    } catch {
+      return null; // keep what is on screen
+    }
+  }, []);
+
   const setLocalProducts = useCallback(
     (shopId: string, update: (products: Product[]) => Product[]) => {
       setShopProducts((prev) => ({ ...prev, [shopId]: update(prev[shopId] ?? []) }));
@@ -537,7 +567,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addToCart = useCallback(
-    (product: Product, opts?: { selectedWeight?: string; priceOverride?: number }) => {
+    (product: Product, opts?: CartOptions) => {
       setCart((prev) => {
         if (prev.length > 0 && prev[0].shopId !== product.shopId) {
           return prev;
@@ -551,14 +581,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 : i
             );
           }
-          return prev.map((i) => (i.id === product.id ? { ...i, quantity: i.quantity + 1 } : i));
+          return prev.map((i) =>
+            i.id === product.id ? { ...i, quantity: i.quantity + (opts?.quantity ?? 1) } : i,
+          );
         }
         return [
           ...prev,
           {
             ...product,
             price: opts?.priceOverride ?? product.price,
-            quantity: 1,
+            quantity: opts?.quantity ?? 1,
             selectedWeight: opts?.selectedWeight,
           },
         ];
@@ -568,12 +600,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const replaceCart = useCallback(
-    (product: Product, opts?: { selectedWeight?: string; priceOverride?: number }) => {
+    (product: Product, opts?: CartOptions) => {
       setCart([
         {
           ...product,
           price: opts?.priceOverride ?? product.price,
-          quantity: 1,
+          quantity: opts?.quantity ?? 1,
           selectedWeight: opts?.selectedWeight,
         },
       ]);
@@ -593,7 +625,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const setCartWeight = useCallback((productId: string, selectedWeight: string, price: number) => {
+    setCart((prev) =>
+      prev.map((i) => (i.id === productId ? { ...i, selectedWeight, price, quantity: 1 } : i)),
+    );
+  }, []);
+
   const clearCart = useCallback(() => setCart([]), []);
+
+  const reorder = useCallback(
+    async (order: Order) => {
+      const products = (await refreshProducts(order.shopId)) ?? shopProducts[order.shopId];
+      const unavailable: string[] = [];
+      const items = order.items.flatMap((past): CartItem[] => {
+        const product = products?.find((p) => p.id === past.id && p.isActive !== false);
+        const quantity = product
+          ? Math.min(past.quantity, maxQuantity(product, past.selectedWeight))
+          : 0;
+        if (!product || quantity < past.quantity) unavailable.push(past.name);
+        if (!product || quantity === 0) return [];
+        const weight = past.selectedWeight ? baseQuantity(past.selectedWeight) : null;
+        return [
+          {
+            ...product,
+            quantity,
+            selectedWeight: past.selectedWeight,
+            price: weight ? priceForWeight(weight, product.price) : product.price,
+          },
+        ];
+      });
+      if (items.length > 0) setCart(items);
+      return { added: items.length, unavailable };
+    },
+    [shopProducts, refreshProducts],
+  );
 
   const placeOrder = useCallback(
     async (
@@ -630,9 +695,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const newOrder = apiOrderToApp(apiOrder);
       setOrders((prev) => [newOrder, ...prev]);
       setCart([]);
+      refreshProducts(cartShop.shopId); // stock has gone down
       return newOrder;
     },
-    [cart, deliveryMode, currentUser]
+    [cart, deliveryMode, currentUser, refreshProducts]
   );
 
   const updateOrderStatus = useCallback(
@@ -647,11 +713,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setOrders((prev) =>
           prev.map((o) => (o.id === orderId ? apiOrderToApp(updated) : o)),
         );
+        return true;
       } catch {
         // Not saved: undo it, then fetch the server's version. If that fails
         // too, the shopkeeper's screens show that orders are out of date.
         if (before) setStatus(before);
         refreshOrders();
+        return false;
       }
     },
     [orders, refreshOrders]
@@ -703,12 +771,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         deleteProduct,
         toggleProductActive,
         refreshInventory,
+        refreshProducts,
         lookupMyShop,
         registerShop,
         updateShop,
         cartShopId,
         addToCart,
         replaceCart,
+        setCartWeight,
+        reorder,
         removeFromCart,
         updateQuantity,
         clearCart,
